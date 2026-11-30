@@ -24,11 +24,15 @@ public sealed class SelectTSPrintDocumentPrinterProcedure(PlatformServices platf
     public string Id => "printing.tsprint-printer";
     public string DisplayName => "Conferindo a impressora A4 no TSPrint";
     public bool RequiresElevation => false;
-    public TimeSpan Timeout => ListTimeout + TSPrintPrinterSwitch.MaxDuration;
+    public TimeSpan Timeout => (ListTimeout + TSPrintPrinterSwitch.MaxDuration) * 2;   // UniLab novo + TSPrint antigo
 
-    public async Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
+    public Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken) =>
+        BothTSPrints.RunAsync(platform, context,
+            ct => RunAsync(context, cloud: true, ct), ct => RunAsync(context, cloud: false, ct), cancellationToken);
+
+    /// <param name="cloud">true: TSPrint de dentro do UniLab novo; false: TSPrint antigo.</param>
+    private async Task<ProcedureResult> RunAsync(ProcedureContext context, bool cloud, CancellationToken cancellationToken)
     {
-        var cloud = UnilabCloud.IsInstalled(platform);
         string? config;
         try
         {

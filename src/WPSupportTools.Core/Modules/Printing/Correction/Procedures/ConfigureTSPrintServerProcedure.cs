@@ -21,13 +21,16 @@ public sealed class ConfigureTSPrintServerProcedure(PlatformServices platform, s
     public string Id => "printing.tsprint-server";
     public string DisplayName => "Conferindo a conexão do TSPrint";
     public bool RequiresElevation => false;
-    public TimeSpan Timeout => TSPrintPrinterSwitch.MaxDuration;
 
-    public async Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
+    public TimeSpan Timeout => TSPrintPrinterSwitch.MaxDuration * 2;   // UniLab novo + TSPrint antigo
+
+    public Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken) =>
+        BothTSPrints.RunAsync(platform, context,
+            ct => UnilabCloudAsync(context, ct), ct => LegacyAsync(context, ct), cancellationToken);
+
+    /// <summary>TSPrint antigo (fora do UniLab).</summary>
+    private async Task<ProcedureResult> LegacyAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
-        if (UnilabCloud.IsInstalled(platform))
-            return await UnilabCloudAsync(context, cancellationToken);
-
         string? current;
         try
         {

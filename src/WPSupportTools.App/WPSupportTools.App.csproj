@@ -23,6 +23,11 @@
     <AssemblyMetadata Include="TSPrintToken" Value="$(TSPrintToken)" />
   </ItemGroup>
 
+  <!-- Logos dos laboratórios (cabeçalho e escolha da unidade). -->
+  <ItemGroup>
+    <Resource Include="Assets\Labs\*.png" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\WPSupportTools.Core\WPSupportTools.Core.csproj" />
   </ItemGroup>

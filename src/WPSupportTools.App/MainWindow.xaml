@@ -13,6 +13,7 @@
 
     <Window.Resources>
         <local:ScreenVisibilityConverter x:Key="ScreenVisibility" />
+        <local:LabLogoConverter x:Key="LabLogo" />
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
 
         <!-- Uma linha da lista de etapas -->
@@ -95,11 +96,16 @@
         <!-- Cabeçalho -->
         <Border Background="{StaticResource AccentBrush}" Padding="32,26">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="16,0,0,2"
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"
                             Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}">
-                    <TextBlock Text="{Binding Unit.Unit}" FontSize="15" FontWeight="SemiBold" Foreground="White"
-                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="220" />
-                    <TextBlock Text="{Binding Unit.Laboratory}" FontSize="12" Foreground="#D6E4F3" HorizontalAlignment="Right" />
+                    <!-- Logo do laboratório num cartão branco (as logos têm fundo branco). -->
+                    <Border x:Name="HeaderLogo" Background="White" CornerRadius="8" Padding="10,6" HorizontalAlignment="Right">
+                        <Image Source="{Binding Unit.Laboratory, Converter={StaticResource LabLogo}}" Height="30" MaxWidth="190"
+                               Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                               ToolTip="{Binding Unit.Laboratory}" />
+                    </Border>
+                    <TextBlock Text="{Binding Unit.Unit}" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,8,2,0"
+                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="210" />
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Text="WP Support Tools" FontSize="26" FontWeight="SemiBold" Foreground="White" />
@@ -156,15 +162,20 @@
                                     <ControlTemplate TargetType="ListBoxItem">
                                         <Border x:Name="Box" CornerRadius="8" BorderThickness="2" Padding="10,14"
                                                 Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}">
-                                            <TextBlock x:Name="Label" Text="{Binding}" FontSize="15" TextAlignment="Center"
-                                                       TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+                                            <StackPanel>
+                                                <Image Source="{Binding Converter={StaticResource LabLogo}}" Height="34"
+                                                       Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,2,0,8" />
+                                                <TextBlock x:Name="Label" Text="{Binding}" FontSize="13" TextAlignment="Center"
+                                                           TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                                            </StackPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                                             </Trigger>
+                                            <!-- Fundo continua branco no selecionado (as logos têm fundo branco). -->
                                             <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                                <Setter TargetName="Box" Property="BorderThickness" Value="3" />
                                                 <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                                                 <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
                                                 <Setter TargetName="Label" Property="Foreground" Value="{StaticResource AccentBrush}" />

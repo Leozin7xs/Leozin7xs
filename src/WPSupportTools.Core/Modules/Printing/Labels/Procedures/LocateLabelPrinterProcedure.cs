@@ -58,9 +58,29 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
         return ProcedureResult.Ok($"{choice.Printer.Name} ({choice.Language.Value.ToString().ToUpperInvariant()}).");
     }
 
-    /// <summary>Etiquetadora configurada no TSPrint. Qualquer problema na leitura só é registrado (não é falha).</summary>
+    /// <summary>
+    /// Etiquetadora configurada no TSPrint: no PC com o UniLab novo, a do TSPrint embutido nele (config.json);
+    /// senão (ou se ele não tiver), a do TSPrint antigo. Qualquer problema na leitura só é registrado (não é falha).
+    /// </summary>
     private string? ReadTSPrintLabelPrinter(ProcedureContext context)
     {
+        if (Unilab.UnilabCloud.IsInstalled(platform))
+        {
+            try
+            {
+                var cloud = Unilab.UnilabCloud.PrinterOf(platform.Unilab.ReadCloudConfig(), PrintingConstants.TSPrintLabelFolders);
+                context.Log(cloud is null
+                    ? "TSPrint do UniLab: nenhuma impressora de etiquetas configurada."
+                    : $"TSPrint do UniLab: etiquetas vão para '{cloud}'.");
+                if (cloud is not null)
+                    return cloud;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                context.Log($"TSPrint do UniLab: não foi possível ler a configuração ({ex.Message}).");
+            }
+        }
+
         try
         {
             var config = platform.TSPrintConfig.ReadPrinterConfig();

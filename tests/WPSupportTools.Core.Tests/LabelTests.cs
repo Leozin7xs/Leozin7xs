@@ -170,6 +170,64 @@ public sealed class LabelTests : IDisposable
     }
 
     [Fact]
+    public void Tsprint_printer_wins_even_over_the_one_connected_by_usb_and_the_default()
+    {
+        var choice = LabelPrinterSelector.Select(
+        [
+            new InstalledPrinter("A", Zd230, "USB001", false, true, UsbConnected: true),
+            new InstalledPrinter("B", Zd230, "IP_1", false, false),
+            new InstalledPrinter("C", Gc420, "USB002", false, false, UsbConnected: true),
+        ], tsprintLabelPrinter: "B");
+
+        Assert.Equal("B", choice.Printer?.Name);
+        Assert.Contains("configurada no TSPrint", choice.Message);
+    }
+
+    [Fact]
+    public async Task Unilab_cloud_label_printer_decides_among_several_online_zebras()
+    {
+        // Caso real (Gravataí Centro, UniLab novo): três Zebras ligadas; antes o app só lia o TSPrint antigo.
+        const string copy1 = "ZDesigner ZD220-203dpi ZPL (Copiar 1)";
+        _fake.Printers.Add(Printer("Zebra TS&", Zd230));
+        _fake.Printers.Add(Printer("ZDesigner ZD220-203dpi ZPL (Copiar 2)", Zd230));
+        _fake.Printers.Add(Printer(copy1, Zd230));
+        _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
+        _fake.Unilab.CloudConfig = Modules.Unilab.UnilabCloud.Apply(null, "@01451exemplo01", null, [new("etiq", copy1, true)])!.Json;
+
+        var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
+
+        Assert.True(report.Results[0].IsSuccessful, report.Results[0].Message);
+        Assert.Contains(copy1, report.Results[0].Message);
+    }
+
+    [Fact]
+    public async Task Pc_with_both_tsprints_gets_the_label_printer_in_both()
+    {
+        const string copy1 = "ZDesigner ZD220-203dpi ZPL (Copiar 1)";
+        _fake.Printers.Add(Printer("ZDesigner ZD220-203dpi ZPL (Copiar 2)", Zd230));
+        _fake.Printers.Add(Printer(copy1, Zd230));
+        _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
+        _fake.Unilab.CloudConfig = Modules.Unilab.UnilabCloud.Apply(null, "@01451exemplo01", null, [new("etiq", copy1, true)])!.Json;
+        // O TSPrint antigo existe e já está conectado ao servidor.
+        _fake.TSPrintGeneralConfig =
+            """{"servidor":1,"maxthreads":20,"url":"http://imp.unilab.app.br/tsprint","codigo_adm":"01451","rdp_user":"01451exemplo01","porta":3080,"intervalo":2,"token":"0A1B2C3D4E5F6071"}""";
+        _fake.TSPrintPrinterConfig = TSPrintConfig;   // etiq do antigo em "ZDesigner TLP 2844 (Copiar 5)"
+        _fake.Preferences.DevModes[copy1] = FakePreferences.NewZebraDevMode(copy1, 508, 254, interpolation: 5);
+        _fake.Processes.ExistingFiles.Add(Modules.Printing.PrintingConstants.TSPrintExecutablePath!);   // reabre o antigo
+
+        var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
+
+        Assert.True(report.FailedStepIndex is null,
+            $"etapa {report.FailedStepIndex}: {report.Results[report.FailedStepIndex ?? 0].Message}");
+        var step = report.Results[5];   // labels.tsprint-printer
+        Assert.True(step.IsSuccessful, step.Message);
+        Assert.Contains("TSPrint antigo:", step.Message);
+        Assert.Equal(copy1, TSPrintLabelPrinter.From(_fake.TSPrintPrinterConfig));
+        Assert.Equal(copy1, Modules.Unilab.UnilabCloud.PrinterOf(_fake.Unilab.CloudConfig, ["etiq"]));
+        Assert.True(_fake.Processes.TSPrintRunning);   // o antigo estava aberto: foi reaberto
+    }
+
+    [Fact]
     public void Several_online_zebras_prefer_the_one_connected_by_usb_over_tsprint_and_default()
     {
         // Caso real (Endocrimeta): Zebra trocada; o Windows criou "(Copiar 1)" na porta nova e as antigas ficaram.

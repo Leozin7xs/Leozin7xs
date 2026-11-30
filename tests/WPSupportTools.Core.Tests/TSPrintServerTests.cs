@@ -84,6 +84,49 @@ public sealed class TSPrintServerTests : IDisposable
     }
 
     [Fact]
+    public async Task Pc_with_both_tsprints_gets_both_configured()
+    {
+        // Caso de algumas unidades: UniLab novo (TSPrint embutido) e o TSPrint antigo, usado com o UniLab antigo.
+        const string license = "@01451cendocri21";
+        _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
+        _fake.Unilab.CloudConfig = Modules.Unilab.UnilabCloud.Apply(null, license, null, [])!.Json
+            .Replace("\"enabled\": true", "\"enabled\": false");
+        _fake.TSPrintGeneralConfig = Broken;
+        _fake.UnilabUser = User;
+
+        var result = await RunStepAsync();
+
+        Assert.Equal(ProcedureOutcome.Success, result.Outcome);
+        Assert.Contains("UniLab novo:", result.Message);
+        Assert.Contains("TSPrint antigo:", result.Message);
+        Assert.Contains("\"enabled\": true", _fake.Unilab.CloudConfig);
+        Assert.Equal(Configured, _fake.TSPrintGeneralConfig);
+    }
+
+    [Fact]
+    public async Task Pc_with_only_the_new_unilab_does_not_look_for_the_old_tsprint()
+    {
+        _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
+        _fake.Unilab.CloudConfig = Modules.Unilab.UnilabCloud.Apply(null, "@01451cendocri21", null, [])!.Json;
+
+        var result = await RunStepAsync();
+
+        Assert.True(result.IsSuccessful, result.Message);
+        Assert.DoesNotContain("TSPrint antigo", result.Message);
+        Assert.Equal(0, _fake.TSPrintGeneralWrites);
+    }
+
+    [Fact]
+    public void Failure_in_either_tsprint_fails_the_step()
+    {
+        var combined = BothTSPrints.Combine(ProcedureResult.Ok("ok."), ProcedureResult.Fail("falhou.", "detalhe"));
+
+        Assert.Equal(ProcedureOutcome.Failure, combined.Outcome);
+        Assert.Equal("UniLab novo: ok. TSPrint antigo: falhou.", combined.Message);
+        Assert.Equal("detalhe", combined.ErrorDetail);
+    }
+
+    [Fact]
     public async Task Configured_tsprint_is_left_alone()
     {
         _fake.TSPrintGeneralConfig = Configured;

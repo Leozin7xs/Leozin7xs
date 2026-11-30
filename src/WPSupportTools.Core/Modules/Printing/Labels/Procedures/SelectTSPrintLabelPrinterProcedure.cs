@@ -19,7 +19,7 @@ public sealed class SelectTSPrintLabelPrinterProcedure(PlatformServices platform
     public string Id => "labels.tsprint-printer";
     public string DisplayName => "Conferindo a etiquetadora no TSPrint";
     public bool RequiresElevation => false;
-    public TimeSpan Timeout => TSPrintPrinterSwitch.MaxDuration;
+    public TimeSpan Timeout => TSPrintPrinterSwitch.MaxDuration * 2;   // UniLab novo + TSPrint antigo
 
     public async Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
@@ -27,9 +27,13 @@ public sealed class SelectTSPrintLabelPrinterProcedure(PlatformServices platform
         if (printer is null)
             return ProcedureResult.NotNeeded("Etiquetadora não localizada.");
 
-        if (UnilabCloud.IsInstalled(platform))
-            return await UnilabCloudAsync(context, printer, cancellationToken);
+        return await BothTSPrints.RunAsync(platform, context,
+            ct => UnilabCloudAsync(context, printer, ct), ct => LegacyAsync(context, printer, ct), cancellationToken);
+    }
 
+    /// <summary>TSPrint antigo (fora do UniLab): pasta "etiq" do arquivo de impressoras.</summary>
+    private async Task<ProcedureResult> LegacyAsync(ProcedureContext context, string printer, CancellationToken cancellationToken)
+    {
         string? config;
         try
         {

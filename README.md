@@ -4,9 +4,9 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.7.4):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.7.5):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
-> conferem o TSPrint dele em vez do TSPrint antigo.
+> conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
 ---
 
@@ -179,18 +179,24 @@ A atendente informa a **licença** (ex.: `@01451exemplo01`, o usuário do UniLab
   Windows e o atalho do UniLab antigo sai da área de trabalho (atalhos guardados em
   `%LOCALAPPDATA%\WPSupportTools\Backups`).
 - **Depois:** nos PCs com `C:\Rede_Unilab\Unilab\Unilab.exe`, as etapas de TSPrint dos botões de impressora
-  usam o config.json do UniLab (pastas root/etiq) e nunca abrem o UniLab (se ele estiver fechado, só avisam). Com o UniLab aberto e a configuração precisando mudar, ele é fechado para gravar e reaberto. O TSPrint antigo nunca é aberto.
+  usam o config.json do UniLab (pastas root/etiq) e nunca abrem o UniLab (se ele estiver fechado, só avisam). Com o UniLab aberto e a configuração precisando mudar, ele é fechado para gravar e reaberto.
+- **PC com os dois TSPrint** (o do UniLab novo e o antigo, que tem o arquivo de configuração próprio): as etapas
+  "Conferindo a conexão do TSPrint", "Conferindo a impressora A4 no TSPrint" e "Conferindo a etiquetadora no
+  TSPrint" arrumam os dois (v0.7.5). A mensagem diz o resultado de cada um ("UniLab novo: … TSPrint antigo: …") e
+  a etapa falha se qualquer um falhar. O antigo só é reaberto se já estava aberto; o app nunca abre um que estava fechado.
 
 ## Etiquetadora (botão "Problema na etiquetadora")
 
 A funcionária escolhe **"Não sai nada"** ou **"Sai desconfigurada"**. Padrão WP em `docs/padrao-etiquetadoras.md`.
 
-**Escolha da etiquetadora:** só drivers `ZDesigner`. Ignora cópias offline; se houver mais de uma ligada,
+**Escolha da etiquetadora:** só drivers `ZDesigner`. **Vale sempre a do TSPrint** (pasta `etiq`: no `config.json`
+do UniLab novo ou, sem ele, no `print_doc_cnf.data` do TSPrint antigo), não importa quantas Zebras estejam
+ligadas, desde que esteja instalada, ligada e, se for USB, com o aparelho conectado (v0.7.5). Se ela estiver
+desligada ou numa porta USB sem aparelho (Zebra trocada), ignora cópias offline e, se houver mais de uma ligada,
 usa a **conectada por USB agora** (trocar a Zebra deixa a antiga instalada e o Windows cria "(Copiar 1)"; o app
 vê no registro quais portas USB001... têm aparelho, em `DeviceClasses\{28d78fad-...}\#\Control\Linked`). Sem
-isso, deixa de fora as de porta USB sem aparelho e usa a única que sobrar, a que o **TSPrint** tem configurada
-para etiquetas (pasta `etiq` em `print_doc_cnf.data`) ou a padrão do Windows; senão não adivinha e pede o
-técnico. A escolhida passa a ser a da pasta `etiq` (TSPrint antigo ou UniLab novo). O "Instalar o UniLab" usa a
+isso, deixa de fora as de porta USB sem aparelho e usa a única que sobrar ou a padrão do Windows; senão não
+adivinha e pede o técnico. A escolhida passa a ser a da pasta `etiq` (TSPrint antigo ou UniLab novo). O "Instalar o UniLab" usa a
 mesma escolha. Se todas estiverem offline, avisa
 "desligada ou desconectada" e não faz mais nada.
 

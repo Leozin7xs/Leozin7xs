@@ -8,11 +8,13 @@ public sealed record LabelPrinterChoice(InstalledPrinter? Printer, ZebraLanguage
 /// Escolhe a etiquetadora Zebra deste computador, sem adivinhar:
 /// <list type="bullet">
 ///   <item>Nenhuma Zebra instalada → não escolhe.</item>
+///   <item>A configurada no TSPrint para etiquetas, se estiver instalada e ativa (ligada e, se for USB, com o
+///         aparelho conectado) → sempre essa, não importa quantas outras estejam ligadas.</item>
 ///   <item>Todas offline → não escolhe e avisa que está desligada/desconectada.</item>
 ///   <item>Uma só ligada → essa.</item>
 ///   <item>Mais de uma ligada → a conectada por USB agora (trocar a impressora deixa a antiga instalada, e o
-///         Windows cria "(Copiar 1)"...); senão, deixando de fora as de porta USB sem aparelho, a única que sobrar,
-///         a configurada no TSPrint para etiquetas ou a padrão do Windows; senão não escolhe.</item>
+///         Windows cria "(Copiar 1)"...); senão, deixando de fora as de porta USB sem aparelho, a única que sobrar
+///         ou a padrão do Windows; senão não escolhe.</item>
 /// </list>
 /// </summary>
 public static class LabelPrinterSelector
@@ -23,6 +25,14 @@ public static class LabelPrinterSelector
         var zebras = printers.Where(p => ZebraModel.LanguageOf(p.DriverName) is not null).ToList();
         if (zebras.Count == 0)
             return new LabelPrinterChoice(null, null, "Nenhuma etiquetadora Zebra instalada neste computador.");
+
+        // A do TSPrint é a que o UniLab usa: vale primeiro. Desligada ou numa porta USB sem aparelho (Zebra trocada),
+        // segue as regras abaixo e a etapa do TSPrint passa a apontar para a escolhida.
+        var fromTSPrint = string.IsNullOrWhiteSpace(tsprintLabelPrinter)
+            ? null
+            : zebras.FirstOrDefault(p => string.Equals(p.Name.Trim(), tsprintLabelPrinter.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (fromTSPrint is { IsOffline: false, UsbConnected: not false })
+            return Chosen(fromTSPrint, " (configurada no TSPrint)");
 
         var online = zebras.Where(p => !p.IsOffline).ToList();
         if (online.Count == 0)
@@ -43,12 +53,6 @@ public static class LabelPrinterSelector
         if (candidates.Count == 1)
             return Chosen(candidates[0], "");
 
-        var fromTSPrint = string.IsNullOrWhiteSpace(tsprintLabelPrinter)
-            ? null
-            : candidates.FirstOrDefault(p => string.Equals(p.Name.Trim(), tsprintLabelPrinter.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (fromTSPrint is not null)
-            return Chosen(fromTSPrint, " (configurada no TSPrint)");
-
         var byDefault = candidates.SingleOrDefault(p => p.IsDefault);
         if (byDefault is not null)
             return Chosen(byDefault, " (padrão do Windows)");
@@ -58,7 +62,8 @@ public static class LabelPrinterSelector
             ? $"Há mais de uma etiquetadora ativa neste computador: {names}. " +
               "Não foi possível ver no TSPrint qual é a usada. Chame o técnico."
             : $"Há mais de uma etiquetadora ativa neste computador: {names}. " +
-              $"O TSPrint está configurado para \"{tsprintLabelPrinter.Trim()}\", que não está entre elas. Chame o técnico.");
+              $"O TSPrint está configurado para \"{tsprintLabelPrinter.Trim()}\", que " +
+              $"{(fromTSPrint is null ? "não está instalada" : "está desligada ou desconectada")}. Chame o técnico.");
     }
 
     private static LabelPrinterChoice Chosen(InstalledPrinter printer, string reason) =>
