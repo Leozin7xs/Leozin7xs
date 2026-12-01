@@ -45,9 +45,20 @@ internal sealed class FakePlatform : IDisposable
 
     public PlatformServices Build() =>
         new(Services, Queue, Processes, () => Now, new FakeCatalog(this), Preferences, Raw, new FakeSpool(this),
-            new FakeTSPrintConfig(this), Unilab, Connections.AsService());
+            new FakeTSPrintConfig(this), Unilab, Connections.AsService(), LabelMemory);
 
     public FakeUnilab Unilab { get; } = new();
+
+    /// <summary>Memória da última etiquetadora que funcionou (em memória).</summary>
+    public FakeLabelMemory LabelMemory { get; } = new();
+
+    internal sealed class FakeLabelMemory : ILabelPrinterMemory
+    {
+        public string? Pending { get; private set; }
+        public string? LastWorking { get; set; }
+        public void Chosen(string printerName) => Pending = printerName;
+        public void Confirm() { if (Pending is not null) LastWorking = Pending; }
+    }
 
     public FakeConnections Connections { get; private set; } = null!;
 

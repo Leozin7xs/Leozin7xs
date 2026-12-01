@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.7.5):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.7.6):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -180,6 +180,10 @@ A atendente informa a **licença** (ex.: `@01451exemplo01`, o usuário do UniLab
   `%LOCALAPPDATA%\WPSupportTools\Backups`).
 - **Depois:** nos PCs com `C:\Rede_Unilab\Unilab\Unilab.exe`, as etapas de TSPrint dos botões de impressora
   usam o config.json do UniLab (pastas root/etiq) e nunca abrem o UniLab (se ele estiver fechado, só avisam). Com o UniLab aberto e a configuração precisando mudar, ele é fechado para gravar e reaberto.
+- **Pasta do TSPrint antigo:** `C:\<pasta do UniLab>\TSPrint`, e a pasta do UniLab varia por unidade
+  (Rede_Unilab, Unilab, Unilab Web, Unilab Sonda...). O app procura nas pastas do C: com "unilab" no nome uma
+  subpasta `TSPrint` com o `TSPrint.exe` ou a `conf`; havendo mais de uma, usa a que está aberta agora, senão a de
+  configuração gravada mais recentemente, senão a Rede_Unilab (v0.7.6). O log mostra a pasta usada.
 - **PC com os dois TSPrint** (o do UniLab novo e o antigo, que tem o arquivo de configuração próprio): as etapas
   "Conferindo a conexão do TSPrint", "Conferindo a impressora A4 no TSPrint" e "Conferindo a etiquetadora no
   TSPrint" arrumam os dois (v0.7.5). A mensagem diz o resultado de cada um ("UniLab novo: … TSPrint antigo: …") e
@@ -195,8 +199,11 @@ ligadas, desde que esteja instalada, ligada e, se for USB, com o aparelho conect
 desligada ou numa porta USB sem aparelho (Zebra trocada), ignora cópias offline e, se houver mais de uma ligada,
 usa a **conectada por USB agora** (trocar a Zebra deixa a antiga instalada e o Windows cria "(Copiar 1)"; o app
 vê no registro quais portas USB001... têm aparelho, em `DeviceClasses\{28d78fad-...}\#\Control\Linked`). Sem
-isso, deixa de fora as de porta USB sem aparelho e usa a única que sobrar ou a padrão do Windows; senão não
-adivinha e pede o técnico. A escolhida passa a ser a da pasta `etiq` (TSPrint antigo ou UniLab novo). O "Instalar o UniLab" usa a
+isso, deixa de fora as de porta USB sem aparelho e usa a única que sobrar, **a última que funcionou neste PC**
+(anotada quando a funcionária responde "Funcionou", em `%LOCALAPPDATA%\WPSupportTools\etiquetadora.json`),
+qualquer uma se todas estiverem **no mesmo endereço de rede** (a mesma Zebra instalada várias vezes; endereço lido
+das portas em `Control\Print\Monitors\*\Ports`) ou a padrão do Windows; senão não adivinha e pede o técnico (v0.7.6).
+A escolhida passa a ser a do TSPrint. A escolhida passa a ser a da pasta `etiq` (TSPrint antigo ou UniLab novo). O "Instalar o UniLab" usa a
 mesma escolha. Se todas estiverem offline, avisa
 "desligada ou desconectada" e não faz mais nada.
 

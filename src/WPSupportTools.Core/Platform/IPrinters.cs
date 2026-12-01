@@ -6,9 +6,11 @@ namespace WPSupportTools.Core.Platform;
 /// (impressora trocada, cabo solto ou desligada); null fora de porta USB ou sem como saber.</param>
 /// <param name="ServerName">Impressora compartilhada por outro computador: o computador (ex.: "\\192.168.0.107"); null se for deste PC.</param>
 /// <param name="ShareName">Nome do compartilhamento no outro computador.</param>
+/// <param name="PortAddress">Porta de rede: o IP/nome do aparelho (ex.: "192.168.0.50"); null fora de porta de rede
+/// ou sem como saber. Duas impressoras com o mesmo endereço são o mesmo aparelho instalado duas vezes.</param>
 public sealed record InstalledPrinter(
     string Name, string DriverName, string PortName, bool IsOffline, bool IsDefault, string? Problem = null,
-    bool? UsbConnected = null, string? ServerName = null, string? ShareName = null)
+    bool? UsbConnected = null, string? ServerName = null, string? ShareName = null, string? PortAddress = null)
 {
     /// <summary>Conexão com impressora compartilhada por outro computador (\\servidor\impressora).</summary>
     public bool IsConnection => !string.IsNullOrEmpty(ServerName) && Name.StartsWith(@"\\", StringComparison.Ordinal);

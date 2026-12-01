@@ -227,6 +227,69 @@ public sealed class LabelTests : IDisposable
         Assert.True(_fake.Processes.TSPrintRunning);   // o antigo estava aberto: foi reaberto
     }
 
+    // Caso real (Widal Hbcs): o UniLab aponta para "(Copiar 1)" numa porta USB sem aparelho (e ela virou a padrão do
+    // Windows); sobram duas Zebras de rede ligadas.
+    private static InstalledPrinter[] HbcsPrinters(string? address1 = null, string? address2 = null) =>
+    [
+        new("ZDesigner ZD230-203dpi ZPL (Copiar 1)", Zd230, "USB001", false, true, UsbConnected: false),
+        new("ZDesigner ZD230-203dpi ZPL (1)", Zd230, "LAN_ZDesigner_ZD230-203dpi_ZPL", false, false, PortAddress: address1),
+        new("ZDesigner ZD230-203dpi ZPL", Zd230, "LAN_ZDesigner_ZD230-203dpi_ZPL(2)", false, false, PortAddress: address2),
+    ];
+
+    [Fact]
+    public void Dead_tsprint_printer_falls_back_to_the_last_one_that_worked()
+    {
+        var choice = LabelPrinterSelector.Select(HbcsPrinters(), "ZDesigner ZD230-203dpi ZPL (Copiar 1)",
+            lastWorking: "ZDesigner ZD230-203dpi ZPL");
+
+        Assert.Equal("ZDesigner ZD230-203dpi ZPL", choice.Printer?.Name);
+        Assert.Contains("última que funcionou", choice.Message);
+    }
+
+    [Fact]
+    public void Copies_on_the_same_network_address_are_the_same_zebra()
+    {
+        var choice = LabelPrinterSelector.Select(HbcsPrinters("192.168.0.80", "192.168.0.80"),
+            "ZDesigner ZD230-203dpi ZPL (Copiar 1)");
+
+        Assert.Equal("ZDesigner ZD230-203dpi ZPL", choice.Printer?.Name);
+        Assert.Contains("mesma etiquetadora", choice.Message);
+    }
+
+    [Fact]
+    public void Different_network_zebras_without_history_are_not_guessed()
+    {
+        var choice = LabelPrinterSelector.Select(HbcsPrinters("192.168.0.80", "192.168.0.81"),
+            "ZDesigner ZD230-203dpi ZPL (Copiar 1)");
+
+        Assert.Null(choice.Printer);
+        Assert.Contains("desligada ou desconectada", choice.Message);
+    }
+
+    [Fact]
+    public async Task Funcionou_remembers_the_zebra_and_the_next_run_uses_it_and_fixes_tsprint()
+    {
+        foreach (var p in HbcsPrinters())
+            _fake.Printers.Add(p);
+        const string good = "ZDesigner ZD230-203dpi ZPL";
+        _fake.Preferences.DevModes[good] = FakePreferences.NewZebraDevMode(good, 508, 254, interpolation: 5);
+        _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
+        _fake.Unilab.CloudConfig = Modules.Unilab.UnilabCloud.Apply(null, "@01451exemplo01", null, [new("etiq", good, true)])!.Json;
+
+        // 1º atendimento: o UniLab aponta para a que funciona; a funcionária responde "Funcionou".
+        Assert.Equal(SequenceOutcome.Succeeded, (await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()))).Outcome);
+        _fake.LabelMemory.Confirm();
+
+        // Depois alguém troca no UniLab para a "(Copiar 1)", que não está conectada.
+        _fake.Unilab.CloudConfig = Modules.Unilab.UnilabCloud.Apply(_fake.Unilab.CloudConfig, null, null,
+            [new("etiq", "ZDesigner ZD230-203dpi ZPL (Copiar 1)", true)])!.Json;
+        var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
+
+        Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
+        Assert.Contains("última que funcionou", _events.OfType<LogEvent>().Last(e => e.Message.StartsWith("Etiquetadora:")).Message);
+        Assert.Equal(good, Modules.Unilab.UnilabCloud.PrinterOf(_fake.Unilab.CloudConfig, ["etiq"]));   // UniLab corrigido
+    }
+
     [Fact]
     public void Several_online_zebras_prefer_the_one_connected_by_usb_over_tsprint_and_default()
     {

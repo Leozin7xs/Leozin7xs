@@ -42,17 +42,23 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
         }
 
         foreach (var zebra in printers.Where(p => ZebraModel.LanguageOf(p.DriverName) is not null))
-            context.Log($"Zebra instalada: '{zebra.Name}' (driver {zebra.DriverName}, porta {zebra.PortName}, " +
+            context.Log($"Zebra instalada: '{zebra.Name}' (driver {zebra.DriverName}, porta {zebra.PortName}" +
+                        $"{(zebra.PortAddress is null ? "" : $" → {zebra.PortAddress}")}, " +
                         $"{(zebra.IsOffline ? "offline" : "online")}{(zebra.IsDefault ? ", padrão" : "")}" +
                         $"{(zebra.UsbConnected switch { true => ", USB conectada", false => ", porta USB sem aparelho", _ => "" })}).");
 
         var tsprintLabelPrinter = ReadTSPrintLabelPrinter(context);
 
-        var choice = LabelPrinterSelector.Select(printers, tsprintLabelPrinter);
+        var lastWorking = platform.LabelMemory?.LastWorking;
+        if (lastWorking is not null)
+            context.Log($"Última etiquetadora que funcionou neste computador: '{lastWorking}'.");
+
+        var choice = LabelPrinterSelector.Select(printers, tsprintLabelPrinter, lastWorking);
         if (choice.Printer is null || choice.Language is null)
             return ProcedureResult.Fail(choice.Message);
 
         context.Log(choice.Message);
+        platform.LabelMemory?.Chosen(choice.Printer.Name);
         context.State.SetText(LabelState.PrinterName, choice.Printer.Name);
         context.State.SetText(LabelState.Language, choice.Language.Value.ToString());
         return ProcedureResult.Ok($"{choice.Printer.Name} ({choice.Language.Value.ToString().ToUpperInvariant()}).");

@@ -29,6 +29,7 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
         using var collection = searcher.Get();
 
         var usbPorts = UsbPorts();
+        var portAddresses = PortAddresses();
         var printers = new List<InstalledPrinter>();
         foreach (var item in collection.Cast<ManagementObject>())
         {
@@ -49,7 +50,8 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
                     ProblemOf(error),
                     usbPorts.TryGetValue(item["PortName"] as string ?? "", out var linked) ? linked : null,
                     item["Network"] is true ? item["ServerName"] as string : null,
-                    item["Network"] is true ? item["ShareName"] as string : null));
+                    item["Network"] is true ? item["ShareName"] as string : null,
+                    portAddresses.TryGetValue(item["PortName"] as string ?? "", out var address) ? address : null));
             }
         }
 
@@ -88,5 +90,43 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
             ports.Clear();
         }
         return ports;
+    }
+
+    /// <summary>Monitores de porta do Windows (TCP/IP padrão e os do fabricante, ex.: portas "LAN_..." da Zebra).</summary>
+    private const string PortMonitors = @"SYSTEM\CurrentControlSet\Control\Print\Monitors";
+
+    private static readonly string[] AddressValues = ["HostName", "IPAddress", "Address", "HostAddress", "IP"];
+
+    /// <summary>
+    /// Porta de rede → endereço do aparelho (IP ou nome), lido das portas de cada monitor. Falha na leitura: vazio.
+    /// </summary>
+    internal static Dictionary<string, string> PortAddresses()
+    {
+        var addresses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var monitors = Registry.LocalMachine.OpenSubKey(PortMonitors);
+            if (monitors is null)
+                return addresses;
+            foreach (var monitor in monitors.GetSubKeyNames())
+            {
+                using var ports = monitors.OpenSubKey($@"{monitor}\Ports");
+                if (ports is null)
+                    continue;
+                foreach (var port in ports.GetSubKeyNames())
+                {
+                    using var key = ports.OpenSubKey(port);
+                    var address = AddressValues.Select(v => (key?.GetValue(v) as string)?.Trim())
+                        .FirstOrDefault(a => !string.IsNullOrEmpty(a) && a != "0.0.0.0");
+                    if (address is not null)
+                        addresses.TryAdd(port, address);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            addresses.Clear();
+        }
+        return addresses;
     }
 }

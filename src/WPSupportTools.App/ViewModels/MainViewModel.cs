@@ -468,6 +468,10 @@ public sealed class MainViewModel : ObservableObject
         {
             _runLog.UserFeedback(_sequence.Id, resolved);
             _usage.Feedback(_runId, _sequence.Id, resolved, _runLog.Transcript);
+
+            // Etiquetadora que funcionou: desempata da próxima vez se a do TSPrint estiver desligada/trocada.
+            if (resolved && _sequence.Id.StartsWith("labels.", StringComparison.Ordinal))
+                Core.Platform.PlatformServices.Windows.LabelMemory?.Confirm();
         }
 
         CurrentScreen = resolved ? Screen.Resolved : Screen.Escalated;

@@ -13,14 +13,17 @@ public sealed record LabelPrinterChoice(InstalledPrinter? Printer, ZebraLanguage
 ///   <item>Todas offline → não escolhe e avisa que está desligada/desconectada.</item>
 ///   <item>Uma só ligada → essa.</item>
 ///   <item>Mais de uma ligada → a conectada por USB agora (trocar a impressora deixa a antiga instalada, e o
-///         Windows cria "(Copiar 1)"...); senão, deixando de fora as de porta USB sem aparelho, a única que sobrar
+///         Windows cria "(Copiar 1)"...); senão, deixando de fora as de porta USB sem aparelho, a única que sobrar,
+///         a última que funcionou neste PC, qualquer uma se todas forem o mesmo aparelho (mesmo endereço de rede)
 ///         ou a padrão do Windows; senão não escolhe.</item>
 /// </list>
 /// </summary>
 public static class LabelPrinterSelector
 {
     /// <param name="tsprintLabelPrinter">Impressora de etiquetas configurada no TSPrint (null se não houver).</param>
-    public static LabelPrinterChoice Select(IReadOnlyList<InstalledPrinter> printers, string? tsprintLabelPrinter = null)
+    /// <param name="lastWorking">Última etiquetadora que funcionou neste computador (null se não houver).</param>
+    public static LabelPrinterChoice Select(
+        IReadOnlyList<InstalledPrinter> printers, string? tsprintLabelPrinter = null, string? lastWorking = null)
     {
         var zebras = printers.Where(p => ZebraModel.LanguageOf(p.DriverName) is not null).ToList();
         if (zebras.Count == 0)
@@ -52,6 +55,22 @@ public static class LabelPrinterSelector
             candidates = online;
         if (candidates.Count == 1)
             return Chosen(candidates[0], "");
+
+        // A última que funcionou neste PC (a funcionária respondeu "Funcionou").
+        var remembered = string.IsNullOrWhiteSpace(lastWorking)
+            ? null
+            : candidates.FirstOrDefault(p => string.Equals(p.Name.Trim(), lastWorking.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (remembered is not null)
+            return Chosen(remembered, " (a última que funcionou neste computador)");
+
+        // Todas na mesma porta de rede (mesmo IP): é a mesma Zebra instalada várias vezes; qualquer uma serve.
+        var address = candidates[0].PortAddress;
+        if (!string.IsNullOrWhiteSpace(address) &&
+            candidates.All(p => string.Equals(p.PortAddress, address, StringComparison.OrdinalIgnoreCase)))
+        {
+            var first = candidates.OrderBy(p => p.Name.Length).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).First();
+            return Chosen(first, $" (as {candidates.Count} instaladas são a mesma etiquetadora, endereço {address})");
+        }
 
         var byDefault = candidates.SingleOrDefault(p => p.IsDefault);
         if (byDefault is not null)

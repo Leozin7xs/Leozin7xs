@@ -43,6 +43,7 @@ public sealed class ConfigureTSPrintServerProcedure(PlatformServices platform, s
 
         if (current is null)
             return ProcedureResult.NotNeeded("TSPrint não encontrado neste computador.");
+        context.Log($"TSPrint antigo: pasta {LegacyTSPrintFolder.Current}.");
 
         // Usuário RDP: o que já está configurado vale; senão, o do Unilab deste PC.
         var configuredUser = TSPrintServerSettings.ConfiguredRdpUser(current);
