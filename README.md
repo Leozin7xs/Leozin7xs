@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.7.6):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.7.7):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -184,10 +184,17 @@ A atendente informa a **licença** (ex.: `@01451exemplo01`, o usuário do UniLab
   (Rede_Unilab, Unilab, Unilab Web, Unilab Sonda...). O app procura nas pastas do C: com "unilab" no nome uma
   subpasta `TSPrint` com o `TSPrint.exe` ou a `conf`; havendo mais de uma, usa a que está aberta agora, senão a de
   configuração gravada mais recentemente, senão a Rede_Unilab (v0.7.6). O log mostra a pasta usada.
+  Fora das pastas do UniLab ele também procura em `C:\TSPrint`, `C:\<qualquer pasta>\TSPrint`, Arquivos de Programas
+  e na pasta do TSPrint aberto, mas só aceita a que tiver a configuração (`conf\print_doc_cnf.data` ou
+  `geral_cnf.data`), para não confundir com o TSPrint do UniLab novo (v0.7.7). Sem achar, o log diz onde procurou.
 - **PC com os dois TSPrint** (o do UniLab novo e o antigo, que tem o arquivo de configuração próprio): as etapas
   "Conferindo a conexão do TSPrint", "Conferindo a impressora A4 no TSPrint" e "Conferindo a etiquetadora no
   TSPrint" arrumam os dois (v0.7.5). A mensagem diz o resultado de cada um ("UniLab novo: … TSPrint antigo: …") e
   a etapa falha se qualquer um falhar. O antigo só é reaberto se já estava aberto; o app nunca abre um que estava fechado.
+
+**Lista de impressoras:** pelo WMI (`Win32_Printer`); se ele der erro (acontece em alguns PCs com a fila
+funcionando), a lista vem direto do serviço de impressão (`EnumPrinters`, nível 2) e o log registra o erro do WMI
+(v0.7.7). Só se as duas falharem o app diz que o serviço de impressão travou e pede para reiniciar o computador.
 
 ## Etiquetadora (botão "Problema na etiquetadora")
 

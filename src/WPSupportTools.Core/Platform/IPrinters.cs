@@ -20,6 +20,9 @@ public sealed record InstalledPrinter(
 public interface IPrinterCatalog
 {
     IReadOnlyList<InstalledPrinter> List();
+
+    /// <summary>Observação da última listagem para o log (ex.: o WMI falhou e a lista veio do spooler), ou null.</summary>
+    string? LastNote => null;
 }
 
 /// <summary>

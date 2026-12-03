@@ -25,6 +25,46 @@ public sealed class LegacyTSPrintFolderTests
     }
 
     [Fact]
+    public void Finds_tsprint_outside_unilab_folders_only_with_its_configuration()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wpst-tsprint-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            void Make(string folder, bool exe, bool config)
+            {
+                Directory.CreateDirectory(Path.Combine(folder, "conf"));
+                if (exe) File.WriteAllText(Path.Combine(folder, "TSPrint.exe"), "");
+                if (config) File.WriteAllText(Path.Combine(folder, "conf", "print_doc_cnf.data"), "[]");
+            }
+
+            var drive = Path.Combine(root, "C");
+            var programs = Path.Combine(root, "PF");
+            Make(Path.Combine(drive, "Unilab Web", "TSPrint"), exe: true, config: false);    // pasta do UniLab: basta o exe
+            Make(Path.Combine(drive, "Uniware", "TSPrint"), exe: true, config: true);        // outra pasta, com configuração
+            Make(Path.Combine(drive, "Outro", "TSPrint"), exe: true, config: false);         // outra pasta, sem configuração
+            Make(Path.Combine(programs, "Uniware TSPrint"), exe: true, config: true);         // Arquivos de Programas
+            Make(Path.Combine(root, "Aberto"), exe: true, config: true);                     // o que está aberto
+            Make(Path.Combine(root, "UniLabNovo"), exe: true, config: false);                // aberto, mas sem configuração
+
+            var running = new HashSet<string>([Path.Combine(root, "Aberto"), Path.Combine(root, "UniLabNovo")], StringComparer.OrdinalIgnoreCase);
+            var found = LegacyTSPrintFolder.Find(drive, [programs], running).Select(c => c.Folder).Order().ToList();
+
+            Assert.Equal(new[]
+            {
+                Path.Combine(root, "Aberto"),
+                Path.Combine(drive, "Unilab Web", "TSPrint"),
+                Path.Combine(drive, "Uniware", "TSPrint"),
+                Path.Combine(programs, "Uniware TSPrint"),
+            }.Order(), found);
+            Assert.Equal(Path.Combine(root, "Aberto"), LegacyTSPrintFolder.Choose(LegacyTSPrintFolder.Find(drive, [programs], running)));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void Otherwise_the_most_recently_configured_then_rede_unilab()
     {
         var now = DateTime.UtcNow;

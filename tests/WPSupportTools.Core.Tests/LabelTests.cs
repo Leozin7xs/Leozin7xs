@@ -122,7 +122,8 @@ public sealed class LabelTests : IDisposable
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
             Assert.Equal(SequenceOutcome.Failed, report.Outcome);
             Assert.Equal(0, report.FailedStepIndex);
-            Assert.Contains("Impressora A4 não está imprimindo", report.Results[0].Message);
+            Assert.Contains("Reinicie o computador", report.Results[0].Message);
+            Assert.DoesNotContain("Impressora A4", report.Results[0].Message);   // não manda a unidade para outro botão
             Assert.Empty(_fake.Raw.Sent);
         }
         finally

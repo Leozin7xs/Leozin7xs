@@ -10,8 +10,8 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
     internal static TimeSpan ListTimeout { get; set; } = TimeSpan.FromSeconds(20);
 
     public const string SpoolerNotRespondingMessage =
-        "O Windows não respondeu ao listar as impressoras: o serviço de impressão parece travado. " +
-        "Volte ao início, use \"Impressora A4 não está imprimindo\" para reiniciá-lo e depois tente a etiquetadora de novo.";
+        "O serviço de impressão do Windows travou e não respondeu ao listar as impressoras. " +
+        "Reinicie o computador e tente de novo. Se continuar, chame o técnico.";
 
     public string Id => "labels.locate";
     public string DisplayName => "Localizando a etiquetadora";
@@ -37,9 +37,12 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
             context.Log($"Erro do Windows ao listar as impressoras: {ex.GetType().Name}: {ex.Message}");
             return ProcedureResult.Fail(
                 "O Windows deu erro ao listar as impressoras: o serviço de impressão parece travado. " +
-                "Volte ao início, use \"Impressora A4 não está imprimindo\" para reiniciá-lo e depois tente a etiquetadora de novo.",
+                "Reinicie o computador e tente de novo. Se continuar, chame o técnico.",
                 $"{ex.GetType().Name}: {ex.Message}");
         }
+
+        if (platform.Printers.LastNote is { } note)
+            context.Log(note);
 
         foreach (var zebra in printers.Where(p => ZebraModel.LanguageOf(p.DriverName) is not null))
             context.Log($"Zebra instalada: '{zebra.Name}' (driver {zebra.DriverName}, porta {zebra.PortName}" +
@@ -92,7 +95,7 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
             var config = platform.TSPrintConfig.ReadPrinterConfig();
             if (config is null)
             {
-                context.Log("TSPrint: arquivo de impressoras não encontrado.");
+                context.Log($"TSPrint: arquivo de impressoras não encontrado ({PrintingConstants.TSPrintPrinterConfigPath}).");
                 return null;
             }
 

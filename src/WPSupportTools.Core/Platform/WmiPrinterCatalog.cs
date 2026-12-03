@@ -20,7 +20,26 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
         _ => null,
     };
 
+    public string? LastNote { get; private set; }
+
+    /// <summary>Pelo WMI; se ele der erro, direto pelo serviço de impressão (EnumPrinters).</summary>
     public IReadOnlyList<InstalledPrinter> List()
+    {
+        LastNote = null;
+        try
+        {
+            return ListViaWmi();
+        }
+        catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            var printers = SpoolerPrinterList.List(UsbPorts(), PortAddresses());
+            LastNote = $"O WMI deu erro ao listar as impressoras ({ex.GetType().Name}: {ex.Message.Trim()}); " +
+                       "lista lida direto do serviço de impressão.";
+            return printers;
+        }
+    }
+
+    private IReadOnlyList<InstalledPrinter> ListViaWmi()
     {
         using var searcher = new ManagementObjectSearcher(
             new ManagementScope(@"root\cimv2"),

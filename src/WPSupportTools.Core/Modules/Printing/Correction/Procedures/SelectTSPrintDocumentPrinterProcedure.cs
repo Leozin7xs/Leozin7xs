@@ -70,6 +70,15 @@ public sealed class SelectTSPrintDocumentPrinterProcedure(PlatformServices platf
             _ = listing.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             return ProcedureResult.Fail("O Windows não respondeu ao listar as impressoras.");
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            context.Log($"Erro do Windows ao listar as impressoras: {ex.GetType().Name}: {ex.Message}");
+            return ProcedureResult.Fail("O Windows deu erro ao listar as impressoras. Reinicie o computador e tente de novo. Se continuar, chame o técnico.",
+                $"{ex.GetType().Name}: {ex.Message}");
+        }
+
+        if (platform.Printers.LastNote is { } note)
+            context.Log(note);
 
         foreach (var p in printers.Where(DocumentPrinterSelector.IsPhysicalDocumentPrinter))
             context.Log($"Impressora: '{p.Name}' (driver {p.DriverName}, porta {p.PortName}, " +

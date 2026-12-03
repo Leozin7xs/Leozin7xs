@@ -52,24 +52,69 @@ public static class LegacyTSPrintFolder
             .First().Folder;
     }
 
-    private static IReadOnlyList<Candidate> Find()
+    private static IReadOnlyList<Candidate> Find() =>
+        Find(@"C:\",
+            [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)],
+            RunningFolders());
+
+    /// <summary>
+    /// Procura o TSPrint antigo:
+    /// <list type="bullet">
+    ///   <item>C:\&lt;pasta com "unilab" no nome&gt;\TSPrint com o TSPrint.exe ou a pasta conf (o caso comum);</item>
+    ///   <item>em qualquer outro lugar (C:\TSPrint, C:\&lt;pasta&gt;\TSPrint, Arquivos de Programas, a pasta do
+    ///   TSPrint aberto agora), só se tiver a configuração (conf\*.data).</item>
+    /// </list>
+    /// </summary>
+    internal static IReadOnlyList<Candidate> Find(string driveRoot, IEnumerable<string> programFiles, ISet<string> running)
     {
-        List<string> folders;
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string folder, bool unilabFolder)
+        {
+            try
+            {
+                if (HasConfig(folder) ||
+                    unilabFolder && (File.Exists(Path.Combine(folder, "TSPrint.exe")) || Directory.Exists(Path.Combine(folder, "conf"))))
+                    found.Add(Path.TrimEndingDirectorySeparator(folder));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+
+        Add(Path.Combine(driveRoot, "TSPrint"), false);
+        foreach (var top in Directories(driveRoot))
+            Add(Path.Combine(top, "TSPrint"), Path.GetFileName(top).Contains("unilab", StringComparison.OrdinalIgnoreCase));
+        foreach (var root in programFiles.Where(p => !string.IsNullOrEmpty(p)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var dir in Directories(root))
+            {
+                Add(Path.Combine(dir, "TSPrint"), false);
+                if (Path.GetFileName(dir).Contains("tsprint", StringComparison.OrdinalIgnoreCase))
+                    Add(dir, false);
+            }
+        }
+        foreach (var folder in running)
+            Add(folder, false);
+
+        return found.Select(f => new Candidate(f, running.Contains(f), ConfigWrittenAt(f))).ToList();
+    }
+
+    /// <summary>A pasta tem a configuração do TSPrint (conf\print_doc_cnf.data ou conf\geral_cnf.data).</summary>
+    private static bool HasConfig(string folder) =>
+        File.Exists(Path.Combine(folder, "conf", "print_doc_cnf.data")) ||
+        File.Exists(Path.Combine(folder, "conf", "geral_cnf.data"));
+
+    private static IEnumerable<string> Directories(string root)
+    {
         try
         {
-            folders = Directory.EnumerateDirectories(@"C:\")
-                .Where(d => Path.GetFileName(d).Contains("unilab", StringComparison.OrdinalIgnoreCase))
-                .Select(d => Path.Combine(d, "TSPrint"))
-                .Where(d => File.Exists(Path.Combine(d, "TSPrint.exe")) || Directory.Exists(Path.Combine(d, "conf")))
-                .ToList();
+            return Directory.Exists(root) ? Directory.EnumerateDirectories(root).ToList() : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return [];
         }
-
-        var running = RunningFolders();
-        return folders.Select(f => new Candidate(f, running.Contains(f), ConfigWrittenAt(f))).ToList();
     }
 
     private static DateTime? ConfigWrittenAt(string folder)
@@ -92,13 +137,15 @@ public static class LegacyTSPrintFolder
     private static HashSet<string> RunningFolders()
     {
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var process in Process.GetProcessesByName(PrintingConstants.TSPrintProcessName))
+        // TSPrint.exe ou variações do nome ("Uniware TSPrint", "TSPrint64"...).
+        foreach (var process in Process.GetProcesses())
         {
             using (process)
             {
                 try
                 {
-                    if (process.MainModule?.FileName is { } file && Path.GetDirectoryName(file) is { } dir)
+                    if (process.ProcessName.Contains(PrintingConstants.TSPrintProcessName, StringComparison.OrdinalIgnoreCase) &&
+                        process.MainModule?.FileName is { } file && Path.GetDirectoryName(file) is { } dir)
                         folders.Add(dir);
                 }
                 catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
