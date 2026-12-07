@@ -3,8 +3,13 @@ using WPSupportTools.Core.Procedures;
 
 namespace WPSupportTools.Core.Modules.Printing.Labels.Procedures;
 
-/// <summary>Localiza a etiquetadora Zebra e confere se está ligada. Somente leitura.</summary>
-public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IProcedure
+/// <summary>
+/// Localiza a etiquetadora Zebra e confere se está ligada. Somente leitura.
+/// Se o Windows não conseguir listar as impressoras (serviço de impressão travado), a primeira passagem não falha:
+/// marca <see cref="LabelState.SpoolerHung"/> para o fluxo reiniciar o serviço e procurar de novo
+/// (<paramref name="again"/>). Só a segunda passagem falha.
+/// </summary>
+public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool again = false) : IProcedure
 {
     /// <summary>Quanto esperar o Windows listar as impressoras (com o spooler travado ele pode não responder nunca).</summary>
     internal static TimeSpan ListTimeout { get; set; } = TimeSpan.FromSeconds(20);
@@ -13,8 +18,8 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
         "O serviço de impressão do Windows travou e não respondeu ao listar as impressoras. " +
         "Reinicie o computador e tente de novo. Se continuar, chame o técnico.";
 
-    public string Id => "labels.locate";
-    public string DisplayName => "Localizando a etiquetadora";
+    public string Id => again ? "labels.locate-again" : "labels.locate";
+    public string DisplayName => again ? "Localizando a etiquetadora de novo" : "Localizando a etiquetadora";
     public bool RequiresElevation => false;
     public TimeSpan Timeout => ListTimeout + TimeSpan.FromSeconds(10);
 
@@ -29,13 +34,14 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
         catch (TimeoutException)
         {
             _ = listing.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-            return ProcedureResult.Fail(SpoolerNotRespondingMessage);
+            context.Log("O Windows não respondeu ao listar as impressoras.");
+            return SpoolerHung(context, SpoolerNotRespondingMessage, null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Com a fila travada o Windows às vezes dá erro em vez de demorar (ex.: ManagementException do WMI).
             context.Log($"Erro do Windows ao listar as impressoras: {ex.GetType().Name}: {ex.Message}");
-            return ProcedureResult.Fail(
+            return SpoolerHung(context,
                 "O Windows deu erro ao listar as impressoras: o serviço de impressão parece travado. " +
                 "Reinicie o computador e tente de novo. Se continuar, chame o técnico.",
                 $"{ex.GetType().Name}: {ex.Message}");
@@ -65,6 +71,18 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform) : IPr
         context.State.SetText(LabelState.PrinterName, choice.Printer.Name);
         context.State.SetText(LabelState.Language, choice.Language.Value.ToString());
         return ProcedureResult.Ok($"{choice.Printer.Name} ({choice.Language.Value.ToString().ToUpperInvariant()}).");
+    }
+
+    /// <summary>
+    /// Serviço de impressão travado: na primeira passagem segue para o reinício; depois dele, falha com a orientação.
+    /// </summary>
+    private ProcedureResult SpoolerHung(ProcedureContext context, string failure, string? detail)
+    {
+        if (again)
+            return ProcedureResult.Fail(failure, detail);
+
+        context.State.Set(LabelState.SpoolerHung, true);
+        return ProcedureResult.Ok("O serviço de impressão não respondeu. Vou reiniciá-lo e procurar a etiquetadora de novo.");
     }
 
     /// <summary>

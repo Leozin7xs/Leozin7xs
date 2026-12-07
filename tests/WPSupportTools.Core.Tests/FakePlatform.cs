@@ -164,10 +164,19 @@ internal sealed class FakePlatform : IDisposable
     /// <summary>Simula o Windows travado ao listar impressoras (spooler sem resposta).</summary>
     public ManualResetEventSlim? PrinterListBlocksUntil { get; set; }
 
+    /// <summary>Simula o Windows travado ao listar impressoras até o serviço de impressão ser reiniciado.</summary>
+    public bool PrinterListHangsUntilSpoolerRestart { get; set; }
+
     private sealed class FakeCatalog(FakePlatform owner) : IPrinterCatalog
     {
         public IReadOnlyList<InstalledPrinter> List()
         {
+            if (owner.PrinterListHangsUntilSpoolerRestart)
+            {
+                var until = DateTime.UtcNow.AddSeconds(30);
+                while (!owner.Services.Calls.Contains("start Spooler") && DateTime.UtcNow < until)
+                    Thread.Sleep(20);
+            }
             owner.PrinterListBlocksUntil?.Wait();
             return owner.Printers;
         }

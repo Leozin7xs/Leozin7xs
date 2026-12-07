@@ -67,10 +67,10 @@ internal static class SpoolerPrinterList
                     (info.Attributes & AttributeWorkOffline) != 0 || (info.Status & StatusOffline) != 0,
                     string.Equals(name, defaultPrinter, StringComparison.OrdinalIgnoreCase),
                     ProblemOf(info.Status),
-                    usbPorts.TryGetValue(port, out var linked) ? linked : null,
+                    !network && usbPorts.TryGetValue(port, out var linked) ? linked : null,
                     network ? info.ServerName : null,
                     network ? info.ShareName : null,
-                    portAddresses.TryGetValue(port, out var address) ? address : null));
+                    !network && portAddresses.TryGetValue(port, out var address) ? address : null));
             }
             return printers;
         }

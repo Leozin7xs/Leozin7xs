@@ -13,13 +13,20 @@ public sealed record LabelPrinterChoice(InstalledPrinter? Printer, ZebraLanguage
 ///   <item>Todas offline → não escolhe e avisa que está desligada/desconectada.</item>
 ///   <item>Uma só ligada → essa.</item>
 ///   <item>Mais de uma ligada → a conectada por USB agora (trocar a impressora deixa a antiga instalada, e o
-///         Windows cria "(Copiar 1)"...); senão, deixando de fora as de porta USB sem aparelho, a única que sobrar,
+///         Windows cria "(Copiar 1)"...); senão, deixando de fora as de porta USB sem aparelho e as de porta
+///         LPT/COM, a única que sobrar,
 ///         a última que funcionou neste PC, qualquer uma se todas forem o mesmo aparelho (mesmo endereço de rede)
 ///         ou a padrão do Windows; senão não escolhe.</item>
 /// </list>
 /// </summary>
 public static class LabelPrinterSelector
 {
+    /// <summary>Instalada deste PC numa porta paralela ou serial (LPT1:, COM3...). Conexões com outro PC não contam.</summary>
+    internal static bool OnLegacyPort(InstalledPrinter printer) =>
+        !printer.IsConnection &&
+        System.Text.RegularExpressions.Regex.IsMatch(printer.PortName.Trim(), @"^(LPT|COM)\d+:?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     /// <param name="tsprintLabelPrinter">Impressora de etiquetas configurada no TSPrint (null se não houver).</param>
     /// <param name="lastWorking">Última etiquetadora que funcionou neste computador (null se não houver).</param>
     public static LabelPrinterChoice Select(
@@ -49,12 +56,13 @@ public static class LabelPrinterSelector
         if (usb.Count == 1)
             return Chosen(usb[0], " (conectada por USB)");
 
-        // Várias conectadas por USB: decide entre elas. Nenhuma: fora as de porta USB sem aparelho (antigas).
-        var candidates = usb.Count > 1 ? usb : online.Where(p => p.UsbConnected != false).ToList();
+        // Várias conectadas por USB: decide entre elas. Nenhuma: fora as de porta USB sem aparelho (antigas) e as
+        // instaladas numa porta paralela/serial (LPT1, COM1...), onde não há Zebra nos PCs das unidades.
+        var candidates = usb.Count > 1 ? usb : online.Where(p => p.UsbConnected != false && !OnLegacyPort(p)).ToList();
         if (candidates.Count == 0)
             candidates = online;
         if (candidates.Count == 1)
-            return Chosen(candidates[0], "");
+            return Chosen(candidates[0], online.Any(OnLegacyPort) ? " (a outra instalada está numa porta LPT/COM, sem etiquetadora)" : "");
 
         // A última que funcionou neste PC (a funcionária respondeu "Funcionou").
         var remembered = string.IsNullOrWhiteSpace(lastWorking)

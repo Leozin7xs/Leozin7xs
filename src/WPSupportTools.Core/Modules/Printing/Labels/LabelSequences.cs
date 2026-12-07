@@ -27,6 +27,9 @@ public static class LabelSequences
         "Verificando a etiquetadora…",
         [
             new LocateLabelPrinterProcedure(platform),
+            // Windows sem conseguir listar as impressoras: reinicia o serviço aqui mesmo e procura de novo.
+            new ConditionalProcedure(new RestartPrintSpoolerProcedure(platform), LabelState.OnlyIfSpoolerHung),
+            new ConditionalProcedure(new LocateLabelPrinterProcedure(platform, again: true), LabelState.OnlyIfSpoolerHung),
             // A funcionária já disse que "não sai nada": qualquer documento parado na fila da Zebra conta.
             new CheckPrintQueueProcedure(platform, LabelPrinter, anyPendingJobIsStuck: true),
             new ConditionalProcedure(new CancelStuckJobsProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
@@ -57,6 +60,8 @@ public static class LabelSequences
         "Ajustando a etiquetadora…",
         [
             new LocateLabelPrinterProcedure(platform),
+            new ConditionalProcedure(new RestartPrintSpoolerProcedure(platform), LabelState.OnlyIfSpoolerHung),
+            new ConditionalProcedure(new LocateLabelPrinterProcedure(platform, again: true), LabelState.OnlyIfSpoolerHung),
             new CheckLabelSizeProcedure(platform),
             new ConditionalProcedure(new FixLabelSizeProcedure(platform),
                 s => s.IsSet(LabelState.SizeNeedsFix) ? null : "Não necessário: o tamanho já está no padrão."),

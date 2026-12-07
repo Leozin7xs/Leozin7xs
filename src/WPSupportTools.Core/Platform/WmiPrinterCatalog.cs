@@ -60,17 +60,21 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
                               item["ExtendedPrinterStatus"] is ushort e && e == StatusOffline ||
                               error == ErrorOffline;
 
+                // Conexão com impressora de outro PC: a porta (ex.: USB001) é a do outro PC, não deste.
+                var name = item["Name"] as string ?? "";
+                var port = item["PortName"] as string ?? "";
+                var remote = item["Network"] is true || name.StartsWith(@"\\", StringComparison.Ordinal);
                 printers.Add(new InstalledPrinter(
-                    item["Name"] as string ?? "",
+                    name,
                     item["DriverName"] as string ?? "",
-                    item["PortName"] as string ?? "",
+                    port,
                     offline,
                     item["Default"] is true,
                     ProblemOf(error),
-                    usbPorts.TryGetValue(item["PortName"] as string ?? "", out var linked) ? linked : null,
+                    !remote && usbPorts.TryGetValue(port, out var linked) ? linked : null,
                     item["Network"] is true ? item["ServerName"] as string : null,
                     item["Network"] is true ? item["ShareName"] as string : null,
-                    portAddresses.TryGetValue(item["PortName"] as string ?? "", out var address) ? address : null));
+                    !remote && portAddresses.TryGetValue(port, out var address) ? address : null));
             }
         }
 

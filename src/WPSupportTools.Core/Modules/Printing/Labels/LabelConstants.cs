@@ -19,4 +19,11 @@ public static class LabelState
     public const string PrinterName = "labels.printer";
     public const string Language = "labels.language";
     public const string SizeNeedsFix = "labels.size-needs-fix";
+
+    /// <summary>O Windows não conseguiu listar as impressoras: reiniciar o serviço e procurar a etiquetadora de novo.</summary>
+    public const string SpoolerHung = "labels.spooler-hung";
+
+    /// <summary>Etapas de reinício que só rodam quando a listagem travou.</summary>
+    public static string? OnlyIfSpoolerHung(WPSupportTools.Core.Procedures.RunState state) =>
+        state.IsSet(SpoolerHung) ? null : "Não necessário: o Windows listou as impressoras.";
 }

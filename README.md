@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.7.7):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.7.8):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -210,18 +210,27 @@ isso, deixa de fora as de porta USB sem aparelho e usa a única que sobrar, **a 
 (anotada quando a funcionária responde "Funcionou", em `%LOCALAPPDATA%\WPSupportTools\etiquetadora.json`),
 qualquer uma se todas estiverem **no mesmo endereço de rede** (a mesma Zebra instalada várias vezes; endereço lido
 das portas em `Control\Print\Monitors\*\Ports`) ou a padrão do Windows; senão não adivinha e pede o técnico (v0.7.6).
-A escolhida passa a ser a do TSPrint. A escolhida passa a ser a da pasta `etiq` (TSPrint antigo ou UniLab novo). O "Instalar o UniLab" usa a
+Na disputa entre várias, as instaladas numa porta paralela/serial (LPT1, COM3...) também ficam de fora, porque nos PCs
+das unidades não há Zebra nelas; uma assim só é usada se for a única ligada ou a do TSPrint (v0.7.8). Conexões com
+Zebra compartilhada por outro PC não usam os dados das portas deste PC (a "USB001" delas é a do outro computador).
+A escolhida passa a ser a da pasta `etiq` (TSPrint antigo ou UniLab novo). O "Instalar o UniLab" usa a
 mesma escolha. Se todas estiverem offline, avisa
 "desligada ou desconectada" e não faz mais nada.
 
 | "Não sai nada" | "Sai desconfigurada" |
 |---|---|
 | 1. Localizando a etiquetadora | 1. Localizando a etiquetadora |
-| 2. Fila **só da etiquetadora**: qualquer documento parado conta | 2. Conferindo tamanho (50,8 × 25,4 mm, retrato) e gráficos |
-| 3–8. Se houver: cancelar, parar spooler, limpar arquivos da Zebra, iniciar, cancelar restantes, conferir vazia | 3. Se fora do padrão: corrigir nas preferências do usuário |
-| 9. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca | 4. Calibrar (ZPL `~JC` / EPL `xa`) |
-| 10–11. Se a fila estava normal: TSPrint aberto? | 5. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca |
-| 12. Etiqueta de teste | 6. Etiqueta de teste |
+| 2–3. Se o Windows não listou as impressoras: reiniciar o serviço de impressão e localizar de novo | 2–3. Idem |
+| 4. Fila **só da etiquetadora**: qualquer documento parado conta | 4. Conferindo tamanho (50,8 × 25,4 mm, retrato) e gráficos |
+| 5–11. Se houver: cancelar, parar spooler, limpar arquivos da Zebra, iniciar, cancelar restantes, reconectar compartilhada, conferir vazia | 5. Se fora do padrão: corrigir nas preferências do usuário |
+| 12. Conexão do TSPrint | 6. Calibrar (ZPL `~JC` / EPL `xa`) |
+| 13. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca | 7. Conexão do TSPrint |
+| 14–15. Se a fila estava normal: TSPrint aberto? | 8. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca |
+| 16. Etiqueta de teste | 9. Etiqueta de teste |
+
+**Serviço de impressão travado (v0.7.8):** se o Windows não responde ao listar as impressoras, a etapa 1 não falha:
+as etapas 2–3 reiniciam o serviço de impressão (parar e iniciar, sem apagar documentos) e procuram a etiquetadora
+de novo. Só se continuar travado o app pede para reiniciar o computador. Com a lista normal, 2–3 ficam "Não necessário".
 
 A etiqueta de teste é enviada direto à impressora (RAW), porque a página de teste do Windows sai em branco
 no padrão WP. Se a etiqueta de teste sai e a do UniLab não, o problema está no TSPrint/UniLab.

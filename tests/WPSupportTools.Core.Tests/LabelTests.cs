@@ -1,4 +1,4 @@
-using WPSupportTools.Core.Execution;
+﻿using WPSupportTools.Core.Execution;
 using WPSupportTools.Core.Modules;
 using WPSupportTools.Core.Modules.Printing.Correction.Procedures;
 using WPSupportTools.Core.Modules.Printing.Labels;
@@ -107,7 +107,34 @@ public sealed class LabelTests : IDisposable
     }
 
     [Fact]
-    public async Task Windows_not_answering_the_printer_list_fails_with_guidance_instead_of_hanging()
+    public async Task Windows_not_answering_the_printer_list_restarts_the_spooler_inside_the_label_flow()
+    {
+        _fake.PrinterListHangsUntilSpoolerRestart = true;
+        _fake.Printers.Add(Printer(Zd230, Zd230));
+        var previous = Modules.Printing.Labels.Procedures.LocateLabelPrinterProcedure.ListTimeout;
+        Modules.Printing.Labels.Procedures.LocateLabelPrinterProcedure.ListTimeout = TimeSpan.FromMilliseconds(200);
+        try
+        {
+            var sequence = LabelSequences.CreateNotPrinting(_fake.Build());
+            var report = await new SequenceRunner(isElevated: true).RunAsync(sequence, new DelegateRunEventSink(_events.Add));
+
+            Assert.Equal(["labels.locate", "printing.restart-spooler", "labels.locate-again"],
+                sequence.Steps.Take(3).Select(s => s.Id));
+            Assert.Equal(["stop Spooler", "start Spooler"], _fake.Services.Calls.Take(2));
+            Assert.Contains("reiniciá-lo", report.Results[0].Message);
+            Assert.Equal("Serviço de impressão reiniciado.", report.Results[1].Message);
+            Assert.True(report.Results[2].IsSuccessful);
+            Assert.Contains(Zd230, report.Results[2].Message);
+            Assert.All(report.Results.Select(r => r.Message ?? ""), m => Assert.DoesNotContain("Impressora A4", m));
+        }
+        finally
+        {
+            Modules.Printing.Labels.Procedures.LocateLabelPrinterProcedure.ListTimeout = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Printer_list_still_hung_after_the_restart_fails_with_guidance_instead_of_hanging()
     {
         using var hang = new ManualResetEventSlim(false);
         _fake.PrinterListBlocksUntil = hang;
@@ -117,13 +144,15 @@ public sealed class LabelTests : IDisposable
         try
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var report = await RunAsync(LabelSequences.CreateNotPrinting(_fake.Build()));
+            var report = await new SequenceRunner(isElevated: true).RunAsync(
+                LabelSequences.CreateMisconfigured(_fake.Build()), new DelegateRunEventSink(_events.Add));
 
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15));
             Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-            Assert.Equal(0, report.FailedStepIndex);
-            Assert.Contains("Reinicie o computador", report.Results[0].Message);
-            Assert.DoesNotContain("Impressora A4", report.Results[0].Message);   // não manda a unidade para outro botão
+            Assert.Equal(2, report.FailedStepIndex);   // a segunda busca, depois do reinício
+            Assert.Equal(["stop Spooler", "start Spooler"], _fake.Services.Calls);
+            Assert.Contains("Reinicie o computador", report.Results[2].Message);
+            Assert.DoesNotContain("Impressora A4", report.Results[2].Message);   // não manda a unidade para outro botão
             Assert.Empty(_fake.Raw.Sent);
         }
         finally
@@ -131,6 +160,45 @@ public sealed class LabelTests : IDisposable
             Modules.Printing.Labels.Procedures.LocateLabelPrinterProcedure.ListTimeout = previous;
             hang.Set();
         }
+    }
+
+    [Fact]
+    public async Task Printer_list_answering_never_restarts_the_spooler()
+    {
+        _fake.Printers.Add(Printer(Zd230, Zd230));
+        var report = await new SequenceRunner(isElevated: true).RunAsync(
+            LabelSequences.CreateMisconfigured(_fake.Build()), new DelegateRunEventSink(_events.Add));
+
+        Assert.Equal(ProcedureOutcome.NotNeeded, report.Results[1].Outcome);
+        Assert.Equal(ProcedureOutcome.NotNeeded, report.Results[2].Outcome);
+        Assert.DoesNotContain("stop Spooler", _fake.Services.Calls);
+    }
+
+    [Fact]
+    public void Zebra_installed_on_a_parallel_port_does_not_compete_with_the_real_one()
+    {
+        // Endocrimeta Nilo: uma ZD220 "fantasma" na LPT1 (status Erro) e a compartilhada pelo outro PC.
+        var shared = @"\\192.168.10.191\ZDesigner ZD220-203dpi ZPL";
+        var choice = LabelPrinterSelector.Select(
+        [
+            new InstalledPrinter("ZDesigner ZD220-203dpi ZPL", "ZDesigner ZD220-203dpi ZPL", "LPT1:", false, false),
+            new InstalledPrinter(shared, "ZDesigner ZD220-203dpi ZPL", "USB001", false, false,
+                ServerName: @"\\192.168.10.191", ShareName: "ZDesigner ZD220-203dpi ZPL"),
+        ]);
+
+        Assert.Equal(shared, choice.Printer?.Name);
+        Assert.Contains("LPT/COM", choice.Message);
+    }
+
+    [Fact]
+    public void Zebra_on_a_parallel_port_is_still_used_when_it_is_the_only_one_or_the_tsprint_one()
+    {
+        var lpt = new InstalledPrinter("ZDesigner ZD220-203dpi ZPL", "ZDesigner ZD220-203dpi ZPL", "LPT1:", false, false);
+        Assert.Equal(lpt.Name, LabelPrinterSelector.Select([lpt]).Printer?.Name);
+
+        var other = new InstalledPrinter(@"\\pc2\Zebra", "ZDesigner ZD220-203dpi ZPL", "USB001", false, false,
+            ServerName: @"\\pc2", ShareName: "Zebra");
+        Assert.Equal(lpt.Name, LabelPrinterSelector.Select([lpt, other], tsprintLabelPrinter: lpt.Name).Printer?.Name);
     }
 
     // ---------- Arquivo do TSPrint (print_doc_cnf.data) ----------
@@ -220,7 +288,7 @@ public sealed class LabelTests : IDisposable
 
         Assert.True(report.FailedStepIndex is null,
             $"etapa {report.FailedStepIndex}: {report.Results[report.FailedStepIndex ?? 0].Message}");
-        var step = report.Results[5];   // labels.tsprint-printer
+        var step = report.Results[7];   // labels.tsprint-printer
         Assert.True(step.IsSuccessful, step.Message);
         Assert.Contains("TSPrint antigo:", step.Message);
         Assert.Equal(copy1, TSPrintLabelPrinter.From(_fake.TSPrintPrinterConfig));
@@ -420,7 +488,7 @@ public sealed class LabelTests : IDisposable
 
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         Assert.Equal(Zd230, TSPrintLabelPrinter.From(_fake.TSPrintPrinterConfig));
-        Assert.Contains("agora vão para", report.Results[10].Message);
+        Assert.Contains("agora vão para", report.Results[12].Message);
         Assert.Single(_fake.Processes.Closed);
         Assert.Equal([TSPrintExe], _fake.Processes.Started);
         Assert.True(_fake.Processes.TSPrintRunning);
@@ -436,7 +504,7 @@ public sealed class LabelTests : IDisposable
         var report = await RunAsync(LabelSequences.CreateNotPrinting(_fake.Build()));
 
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
-        Assert.Contains("já imprime", report.Results[10].Message);
+        Assert.Contains("já imprime", report.Results[12].Message);
         Assert.Equal(0, _fake.TSPrintConfigWrites);
         Assert.Empty(_fake.Processes.Closed);
         Assert.Empty(_fake.Processes.Started);
@@ -477,8 +545,8 @@ public sealed class LabelTests : IDisposable
         var report = await RunAsync(LabelSequences.CreateNotPrinting(_fake.Build()));
 
         Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Equal(10, report.FailedStepIndex);
-        Assert.Contains("Feche o TSPrint", report.Results[10].Message);
+        Assert.Equal(12, report.FailedStepIndex);
+        Assert.Contains("Feche o TSPrint", report.Results[12].Message);
         Assert.Equal(0, _fake.TSPrintConfigWrites);
         Assert.Empty(_fake.Raw.Sent);
     }
@@ -492,7 +560,7 @@ public sealed class LabelTests : IDisposable
         var report = await RunAsync(LabelSequences.CreateNotPrinting(_fake.Build()));
 
         Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Contains("Nada foi alterado", report.Results[10].Message);
+        Assert.Contains("Nada foi alterado", report.Results[12].Message);
         Assert.Equal(TSPrintConfig, _fake.TSPrintPrinterConfig);
         Assert.True(_fake.Processes.TSPrintRunning);
     }
@@ -651,7 +719,7 @@ public sealed class LabelTests : IDisposable
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         var saved = _fake.Preferences.DevModes[Tlp2844];
         Assert.True(CheckLabelSizeProcedure.IsStandard(saved));
-        Assert.Contains("darkness 13, dithering None, rotação 180°", report.Results[2].Message);
+        Assert.Contains("darkness 13, dithering None, rotação 180°", report.Results[4].Message);
     }
 
     [Fact]
@@ -665,7 +733,7 @@ public sealed class LabelTests : IDisposable
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         Assert.Equal([Zd230], _fake.Preferences.Writes);
         Assert.True(ZebraGraphics.IsStandard(_fake.Preferences.DevModes[Zd230]));
-        Assert.Contains("Clipart", report.Results[2].Message);
+        Assert.Contains("Clipart", report.Results[4].Message);
     }
 
     // ---------- "Sai desconfigurada" ----------
@@ -709,7 +777,7 @@ public sealed class LabelTests : IDisposable
         var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
 
         Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Equal(2, report.FailedStepIndex);
+        Assert.Equal(4, report.FailedStepIndex);
         Assert.Empty(_fake.Raw.Sent);
     }
 
@@ -755,7 +823,7 @@ public sealed class LabelTests : IDisposable
             .RunAsync(LabelSequences.CreateNotPrinting(_fake.Build()), new DelegateRunEventSink(_events.Add));
 
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
-        Assert.Equal([[2, 3, 4, 5, 6]], elevated.Requests);
+        Assert.Equal([[4, 5, 6, 7, 8]], elevated.Requests);
         Assert.Equal([Zd230], _fake.Queue.Cancelled);
         Assert.Single(_fake.Raw.Sent);
     }
@@ -789,8 +857,8 @@ public sealed class LabelTests : IDisposable
             .RunAsync(LabelSequences.CreateNotPrinting(_fake.Build()), new DelegateRunEventSink(_events.Add));
 
         Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Equal(8, report.FailedStepIndex);
-        Assert.Contains("não foi limpa", report.Results[8].Message);
+        Assert.Equal(10, report.FailedStepIndex);
+        Assert.Contains("não foi limpa", report.Results[10].Message);
         Assert.Equal(ServiceState.Running, _fake.Services.Spooler!.State);
         Assert.Empty(_fake.Raw.Sent);   // não manda etiqueta de teste para fila travada
     }
@@ -848,7 +916,7 @@ public sealed class LabelTests : IDisposable
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         Assert.Equal(["remove " + SharedTlp, "add " + SharedTlp, "default " + SharedTlp], _fake.Connections.Calls);
         Assert.Empty(_fake.Jobs);
-        Assert.Contains("Reconectada", report.Results[7].Message);
+        Assert.Contains("Reconectada", report.Results[9].Message);
         // as preferências do usuário somem com a conexão: a etiquetadora volta para o padrão WP
         Assert.True(CheckLabelSizeProcedure.IsStandard(_fake.Preferences.DevModes[SharedTlp]));
     }
@@ -861,8 +929,8 @@ public sealed class LabelTests : IDisposable
         var report = await RunNotPrintingAsync();
 
         Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Equal(7, report.FailedStepIndex);
-        Assert.Contains("não foi removida", report.Results[7].Message);
+        Assert.Equal(9, report.FailedStepIndex);
+        Assert.Contains("não foi removida", report.Results[9].Message);
         Assert.Empty(_fake.Connections.Calls);
         Assert.Contains(_fake.Printers, p => p.Name == SharedTlp);
     }
@@ -877,9 +945,9 @@ public sealed class LabelTests : IDisposable
         var report = await RunNotPrintingAsync();
 
         Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Equal(7, report.FailedStepIndex);
+        Assert.Equal(9, report.FailedStepIndex);
         Assert.Equal(["remove " + SharedTlp, "add " + SharedTlp, "add " + SharedTlp], _fake.Connections.Calls);
-        Assert.Contains(SharedTlp, report.Results[7].ErrorDetail);
+        Assert.Contains(SharedTlp, report.Results[9].ErrorDetail);
     }
 
     [Fact]
@@ -892,8 +960,8 @@ public sealed class LabelTests : IDisposable
 
         var report = await RunNotPrintingAsync();
 
-        Assert.Equal(ProcedureOutcome.NotNeeded, report.Results[7].Outcome);
-        Assert.Equal(8, report.FailedStepIndex);
+        Assert.Equal(ProcedureOutcome.NotNeeded, report.Results[9].Outcome);
+        Assert.Equal(10, report.FailedStepIndex);
         Assert.Empty(_fake.Connections.Calls);
     }
 
@@ -937,10 +1005,11 @@ public sealed class LabelTests : IDisposable
     }
 
     [Theory]
-    [InlineData(new[] { 2, 3, 4, 5, 6 }, true)]
+    [InlineData(new[] { 1 }, true)]
+    [InlineData(new[] { 4, 5, 6, 7, 8 }, true)]
     [InlineData(new[] { 0 }, false)]
-    [InlineData(new[] { 7 }, false)]
-    [InlineData(new[] { 10 }, false)]
+    [InlineData(new[] { 9 }, false)]
+    [InlineData(new[] { 12 }, false)]
     public void Elevated_process_accepts_only_queue_steps_of_label_sequence(int[] steps, bool expected)
     {
         Assert.True(SequenceCatalog.TryCreate(LabelSequences.NotPrintingId, out var sequence));
