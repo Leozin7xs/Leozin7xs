@@ -13,7 +13,10 @@ public sealed record PlatformServices(
     ITSPrintConfig TSPrintConfig,
     IUnilabSetup Unilab,
     IPrinterConnections? Connections = null,
-    ILabelPrinterMemory? LabelMemory = null)
+    ILabelPrinterMemory? LabelMemory = null,
+    INetworkProbe? Network = null,
+    IComputerHealth? Health = null,
+    ICleanupFolders? Cleanup = null)
 {
     private static readonly WinSpool WinSpoolApi = new();
 
@@ -29,5 +32,8 @@ public sealed record PlatformServices(
         new TSPrintConfigFile(),
         new WindowsUnilabSetup(),
         new WindowsPrinterConnections(),
-        LabelPrinterMemoryFile.Default);
+        LabelPrinterMemoryFile.Default,
+        new WindowsNetworkProbe(),
+        new WindowsComputerHealth(),
+        new WindowsCleanupFolders());
 }

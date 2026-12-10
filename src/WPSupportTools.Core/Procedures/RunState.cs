@@ -9,6 +9,9 @@ public sealed class RunState
     private readonly Dictionary<string, bool> _flags = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
 
+    /// <summary>O que as etapas de diagnóstico descobriram (só das que rodam na própria interface).</summary>
+    public List<Finding> Findings { get; } = [];
+
     public void Set(string key, bool value) => _flags[key] = value;
 
     public bool IsSet(string key) => _flags.TryGetValue(key, out var value) && value;

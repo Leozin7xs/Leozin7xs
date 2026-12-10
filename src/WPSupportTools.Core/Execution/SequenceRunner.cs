@@ -88,7 +88,10 @@ public sealed class SequenceRunner
             i++;
         }
 
-        return new SequenceReport(sequence.Id, Summarize(results, failedIndex), results, failedIndex);
+        return new SequenceReport(sequence.Id, Summarize(results, failedIndex), results, failedIndex)
+        {
+            Findings = context.State.Findings.ToList(),
+        };
     }
 
     /// <summary>

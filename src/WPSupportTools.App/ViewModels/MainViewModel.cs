@@ -24,6 +24,7 @@ public enum Screen
     Running,
     Completed,
     Failed,
+    Diagnosed,
     Resolved,
     Escalated,
 }
@@ -71,6 +72,8 @@ public sealed class MainViewModel : ObservableObject
         ChangeUnitCommand = new RelayCommand(StartChangingUnit, () => !IsBusy);
         CancelUnitCommand = new RelayCommand(() => CurrentScreen = Screen.Home, () => Unit is not null);
         ConfirmInputCommand = new RelayCommand(ConfirmInput, () => !IsBusy);
+        RunAgainCommand = new RelayCommand(() => { if (CurrentAction is { } action) _ = RunAsync(action); }, () => !IsBusy);
+        RestartCommand = new RelayCommand(RestartComputer, () => !IsBusy);
         RefreshInstallState();
 
         Unit = _unitStore.Load();
@@ -294,6 +297,50 @@ public sealed class MainViewModel : ObservableObject
 
     public ICommand ConfirmInputCommand { get; }
 
+    private SupportAction? _currentAction;
+    private Verdict? _verdict;
+
+    /// <summary>Ação em execução (ou a última executada).</summary>
+    public SupportAction? CurrentAction
+    {
+        get => _currentAction;
+        private set => SetProperty(ref _currentAction, value);
+    }
+
+    /// <summary>Resposta do último diagnóstico (null nas correções).</summary>
+    public Verdict? Verdict
+    {
+        get => _verdict;
+        private set => SetProperty(ref _verdict, value);
+    }
+
+    public ICommand RunAgainCommand { get; }
+    public ICommand RestartCommand { get; }
+
+    private void RestartComputer()
+    {
+        if (MessageBox.Show("Salve o que estiver aberto antes de continuar.\n\nReiniciar o computador agora?", AppInfo.Name,
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            // Sem forçar (/t 0 e sem /f): um programa com algo não salvo ainda pode segurar o reinício.
+            Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/r /t 0")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            })?.Dispose();
+            _log.Write(LogLevel.Info, "Reinício do computador pedido na tela.");
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException)
+        {
+            _log.Write(LogLevel.Error, $"Não foi possível reiniciar: {ex.Message}");
+            MessageBox.Show("Não foi possível reiniciar. Use o menu Iniciar do Windows.", AppInfo.Name,
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     /// <summary>Orientação final da ação executada (ex.: "Tente imprimir novamente.").</summary>
     public string CompletionHint
     {
@@ -371,6 +418,8 @@ public sealed class MainViewModel : ObservableObject
             sequence.Inputs[answer.Key] = answer.Value;
 
         CompletionHint = action.CompletionHint;
+        CurrentAction = action;
+        Verdict = null;
         _sequence = sequence;
         _runId = Guid.NewGuid();
         IsBusy = true;
@@ -397,6 +446,9 @@ public sealed class MainViewModel : ObservableObject
         }
 
         _runLog.RunFinished(sequence, report);
+        Verdict = Verdict.From(sequence, report);
+        if (Verdict is not null)
+            _runLog.Verdict(Verdict);
         _usage.RunFinished(_runId, report, report.FailedStepIndex is { } failed && failed < sequence.Steps.Count
             ? sequence.Steps[failed].Id
             : null, _runLog.Transcript);
@@ -427,6 +479,13 @@ public sealed class MainViewModel : ObservableObject
 
     private void ShowResult(MaintenanceSequence sequence, SequenceReport report)
     {
+        if (Verdict is not null)
+        {
+            SkipUnfinishedSteps();
+            CurrentScreen = Screen.Diagnosed;
+            return;
+        }
+
         switch (report.Outcome)
         {
             case SequenceOutcome.Succeeded:
@@ -447,11 +506,15 @@ public sealed class MainViewModel : ObservableObject
                 break;
         }
 
-        // Qualquer etapa que tenha ficado "em andamento" não chegou a terminar.
+        SkipUnfinishedSteps();
+        CurrentScreen = Screen.Failed;
+    }
+
+    /// <summary>Qualquer etapa que tenha ficado "em andamento" não chegou a terminar.</summary>
+    private void SkipUnfinishedSteps()
+    {
         foreach (var step in Steps.Where(s => s.Status is StepStatus.Pending or StepStatus.Running))
             step.Apply(ProcedureResult.Skipped("Não executado."));
-
-        CurrentScreen = Screen.Failed;
     }
 
     private static string FailedStepText(MaintenanceSequence sequence, SequenceReport report)

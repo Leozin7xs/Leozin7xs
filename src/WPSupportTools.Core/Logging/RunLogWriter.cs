@@ -79,6 +79,10 @@ public sealed class RunLogWriter(IAppLog log, Func<DateTime>? now = null)
             ? LogLevel.Info : LogLevel.Error, text);
     }
 
+    /// <summary>A resposta mostrada na tela ao fim de um diagnóstico.</summary>
+    public void Verdict(Verdict verdict) =>
+        Write(LogLevel.Info, $"Resposta na tela ({verdict.Level}): {verdict.Title} — {verdict.Message.Replace('\n', ' ')}");
+
     public void UserFeedback(string sequenceId, bool resolved) =>
         Write(LogLevel.Info,
             $"Retorno do usuário ({sequenceId}): {(resolved ? "funcionou" : "não funcionou — orientado a chamar o suporte")}.");

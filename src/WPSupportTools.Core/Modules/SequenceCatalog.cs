@@ -18,6 +18,8 @@ public static class SequenceCatalog
             [LabelSequences.NotPrintingId] = LabelSequences.CreateNotPrinting,
             [LabelSequences.MisconfiguredId] = LabelSequences.CreateMisconfigured,
             [Unilab.UnilabModule.InstallId] = Unilab.UnilabModule.CreateInstall,
+            [Network.NetworkModule.TestId] = Network.NetworkModule.CreateTest,
+            [Computer.ComputerModule.SlowId] = Computer.ComputerModule.CreateSlow,
         };
 
     public static IEnumerable<string> Ids => Factories.Keys;

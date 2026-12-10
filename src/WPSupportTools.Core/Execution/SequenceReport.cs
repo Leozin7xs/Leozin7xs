@@ -24,6 +24,9 @@ public sealed record SequenceReport(
     int? FailedStepIndex = null,
     string? Message = null)
 {
+    /// <summary>O que as etapas de diagnóstico descobriram.</summary>
+    public IReadOnlyList<Finding> Findings { get; init; } = [];
+
     public static SequenceReport WithoutRunning(string sequenceId, SequenceOutcome outcome, string message) =>
         new(sequenceId, outcome, [], null, message);
 }

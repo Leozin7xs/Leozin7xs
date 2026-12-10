@@ -13,6 +13,8 @@ public enum SupportActionKind
 /// <param name="IconGlyph">Caractere da fonte Segoe MDL2 Assets / Segoe Fluent Icons.</param>
 /// <param name="CompletionHint">Orientação exibida ao final (ex.: "Tente imprimir novamente.").</param>
 /// <param name="Input">Pergunta feita antes de executar (ex.: a licença do UniLab).</param>
+/// <param name="ResolvedText">Botão de "deu certo", nos diagnósticos.</param>
+/// <param name="NotResolvedText">Botão de "não deu certo", nos diagnósticos.</param>
 public sealed record SupportAction(
     string Title,
     string Description,
@@ -21,7 +23,9 @@ public sealed record SupportAction(
     string IconGlyph,
     IReadOnlyList<SupportAction>? Choices = null,
     string CompletionHint = "Tente imprimir novamente.",
-    InputPrompt? Input = null);
+    InputPrompt? Input = null,
+    string ResolvedText = "Funcionou",
+    string NotResolvedText = "Não funcionou — chamar suporte");
 
 /// <summary>
 /// Pergunta feita antes de executar a sequência. A resposta, já validada e normalizada por

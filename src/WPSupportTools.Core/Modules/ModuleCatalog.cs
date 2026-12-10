@@ -1,3 +1,5 @@
+using WPSupportTools.Core.Modules.Computer;
+using WPSupportTools.Core.Modules.Network;
 using WPSupportTools.Core.Modules.Printing;
 using WPSupportTools.Core.Modules.Unilab;
 
@@ -9,7 +11,8 @@ public static class ModuleCatalog
     public static IReadOnlyList<SupportModule> All { get; } =
     [
         PrintingModule.Definition,
+        ComputerModule.Definition,
+        NetworkModule.Definition,
         UnilabModule.Definition,
-        // Rede e Telefonia entrarão aqui quando forem implementados.
     ];
 }

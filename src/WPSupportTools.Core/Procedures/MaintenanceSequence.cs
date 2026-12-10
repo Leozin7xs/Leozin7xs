@@ -36,6 +36,9 @@ public sealed class MaintenanceSequence
     /// </summary>
     public IReadOnlySet<string> TransferableStateKeys { get; }
 
+    /// <summary>Textos da resposta final, quando a sequência é um diagnóstico (null = correção).</summary>
+    public Execution.DiagnosisTexts? Diagnosis { get; init; }
+
     /// <summary>Respostas dadas antes de executar (ex.: licença), colocadas no <see cref="RunState"/> no início.</summary>
     public Dictionary<string, string> Inputs { get; } = new(StringComparer.Ordinal);
 }

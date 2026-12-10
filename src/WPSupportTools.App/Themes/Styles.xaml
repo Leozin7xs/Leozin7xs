@@ -103,6 +103,12 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
 
+    <!-- Tela inicial: ícone, título e descrição dentro do botão (cabem cinco sem rolar). -->
+    <Style x:Key="TileButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+        <Setter Property="Padding" Value="20,12" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+
     <Style x:Key="SuccessButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
         <Setter Property="Background" Value="{StaticResource SuccessBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}" />

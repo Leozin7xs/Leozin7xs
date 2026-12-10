@@ -307,6 +307,8 @@ internal sealed class FakePrintQueue : IPrintQueue
 internal sealed class FakeServices : IWindowsServices
 {
     public ServiceInfo? Spooler { get; set; } = Running();
+    /// <summary>Serviço do WP Support Tools (null = não instalado).</summary>
+    public ServiceInfo? SupportService { get; set; }
     public List<string> Calls { get; } = [];
     public bool TimeOut { get; set; }
     public Action? OnStart { get; set; }
@@ -314,7 +316,8 @@ internal sealed class FakeServices : IWindowsServices
     public static ServiceInfo Running() => new("Spooler", "Spooler de Impressão", ServiceState.Running, false, []);
 
     public ServiceInfo? Find(string serviceName) =>
-        string.Equals(serviceName, "Spooler", StringComparison.OrdinalIgnoreCase) ? Spooler : null;
+        string.Equals(serviceName, "Spooler", StringComparison.OrdinalIgnoreCase) ? Spooler
+        : serviceName == Service.ServiceConstants.ServiceName ? SupportService : null;
 
     public void Stop(string serviceName, TimeSpan timeout)
     {

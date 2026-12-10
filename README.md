@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.7.8):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.7.9):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -257,6 +257,44 @@ gravados pelo app. Só é alterado com o bloco exatamente nesse formato (1533 by
 modelo" — ver docs). GC420t: opções não mapeadas (o driver travou ao abrir as preferências no PC de teste).
 Comandos de calibração a validar com cada modelo.
 
+## Testar a internet (botão "Testar a internet", v0.7.9)
+
+Só mede: não altera nada e não pede administrador. Etapas (`Modules/Network`):
+
+| Etapa | O que conclui |
+|---|---|
+| 1. Cabo ou Wi-Fi | sem rede / roteador não deu endereço |
+| 2. Roteador | guarda se respondeu (não responder sozinho não é falha) |
+| 3. Internet | sem internet: roteador não responde, operadora, nomes (DNS) ou rede bloqueando |
+| 4. UniLab | o servidor de impressão (`imp.unilab.app.br:3080`) responde? |
+| 5. Velocidade e quedas | lenta (< 5 Mbps de download ou < 1 de envio), caindo (≥ 10% de perda, dizendo se é do cabo ou da operadora) ou demorada (≥ 250 ms) |
+
+A velocidade é medida no teste público da Cloudflare (`speed.cloudflare.com`), por até 10 s e 130 MB, com bytes sem
+conteúdo. Se ele estiver bloqueado, o teste diz que não conseguiu medir, sem acusar problema.
+
+## Computador lento (botão "Computador lento ou travando", v0.7.9)
+
+Procura a causa, limpa temporários e termina com o teste da internet (`Modules/Computer`). **Não** remove programas,
+não fecha nada e só reinicia se a funcionária clicar em "Reiniciar o computador" e confirmar.
+
+| Etapa | O que conclui |
+|---|---|
+| 1. Tempo ligado | ≥ 7 dias ou atualização esperando → sugere reiniciar |
+| 2. Memória | PC de 4 GB, ou ≥ 90% em uso |
+| 3. Programas pesados | quem usa ≥ 30% do processador ou ≥ 35% da memória (só mostra o nome) |
+| 4. Temporários do usuário | apaga de `%LOCALAPPDATA%\Temp` e `CrashDumps` o que tem mais de 7 dias |
+| 5. Sobras do Windows | só com o serviço instalado (sem ele pediria senha): arquivos soltos de `Windows\Temp` (7 dias) e `SoftwareDistribution\Download` (30 dias, se não houver atualização esperando) |
+| 6. Disco | com defeito, cheio (< 3 GB), quase cheio (< 10 GB) ou HD mecânico |
+| 7–11. Internet | as mesmas do teste acima |
+
+**Limpeza:** a lista de pastas é fechada (`WindowsCleanupFolders`); Downloads, Documentos e Lixeira nunca entram. Não
+segue atalhos de pasta, não mexe no que está em uso nem nas pastas do UniLab/TSPrint. Em `Windows\Temp`, onde qualquer
+usuário grava, o serviço só apaga arquivos soltos: entrar em subpastas com a conta do sistema permitiria trocar uma
+pasta por um atalho e fazê-lo apagar outra coisa.
+
+**Resposta:** os dois diagnósticos terminam numa resposta (`Verdict`), verde, amarela ou vermelha, em vez de "Correção
+concluída". Vermelha conta como falha no painel (com o log); amarela e verde perguntam se melhorou.
+
 ## Elevação de privilégios (serviço ou UAC)
 
 Com o **serviço instalado**, a interface envia o pedido pelo canal local `WPSupportTools.Service` e o
@@ -333,7 +371,8 @@ guardados nos últimos 90 dias também são enviados. Sem internet, tentam de no
 
 ## Internet
 
-- **Interface:** envia os registros de uso acima para o painel (quando configurado). Nada mais.
+- **Interface:** envia os registros de uso acima para o painel (quando configurado). Os botões de internet e de
+  computador lento também acessam os endereços de teste descritos nas seções deles, sem enviar dados do PC.
 - **Serviço** (só no PC instalado): consulta e baixa atualizações do GitHub (`latest.json` e o `.exe` do release
   "unidades") — autorizado pelo suporte.
 - Logs nunca são enviados.

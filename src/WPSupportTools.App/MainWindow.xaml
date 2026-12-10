@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WPSupportTools.App"
         xmlns:vm="clr-namespace:WPSupportTools.App.ViewModels"
+        xmlns:core="clr-namespace:WPSupportTools.Core.Procedures;assembly=WPSupportTools.Core"
         Title="WP Support Tools"
         Width="600" Height="720" MinWidth="520" MinHeight="620"
         WindowStartupLocation="CenterScreen"
@@ -207,27 +208,31 @@
             </StackPanel>
 
             <!-- ======================= Tela inicial ======================= -->
-            <StackPanel VerticalAlignment="Center"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Home}">
-                <TextBlock Style="{StaticResource Heading}" Text="Qual é o problema?" Margin="0,0,0,20" />
-                <ItemsControl ItemsSource="{Binding Actions}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="0,0,0,22">
-                                <Button Style="{StaticResource HeroButton}" HorizontalContentAlignment="Left"
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-8,-8,-24,-8" Padding="8,8,24,8"
+                          Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Home}">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Heading}" Text="Qual é o problema?" Margin="0,0,0,14" />
+                    <ItemsControl ItemsSource="{Binding Actions}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource TileButton}" Margin="0,0,0,10"
                                         Command="{Binding DataContext.RunActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding IconGlyph}" FontSize="26" Margin="0,0,16,0" />
-                                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                                    </StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="{Binding IconGlyph}"
+                                                   FontSize="26" Margin="0,0,16,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontSize="17" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Description}" FontSize="12" FontWeight="Normal"
+                                                       Foreground="#D6E4F3" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
                                 </Button>
-                                <TextBlock Style="{StaticResource Body}" Text="{Binding Description}" Margin="4,8,4,0" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
 
             <!-- ======================= Pergunta (ex.: etiquetadora) ======================= -->
             <StackPanel VerticalAlignment="Center"
@@ -259,7 +264,7 @@
             </StackPanel>
 
             <!-- ============ Execução / Concluído / Falha ============ -->
-            <Grid Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter='Running,Completed,Failed'}">
+            <Grid Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter='Running,Completed,Failed,Diagnosed'}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -308,6 +313,52 @@
                     </DockPanel>
                 </Border>
 
+                <!-- Resposta do diagnóstico -->
+                <Border Margin="0,0,0,16"
+                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Diagnosed}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Attention}">
+                                    <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
+                                    <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" FontSize="30" VerticalAlignment="Top" Margin="0,2,16,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                    <Setter Property="Text" Value="&#xE930;" />
+                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Attention}">
+                                            <Setter Property="Text" Value="&#xE7BA;" />
+                                            <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
+                                            <Setter Property="Text" Value="&#xEA39;" />
+                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Heading}" Text="{Binding Verdict.Title}" />
+                            <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,6,0,0">
+                                <TextBlock Style="{StaticResource Body}" Foreground="{StaticResource TextBrush}"
+                                           Text="{Binding Verdict.Message}" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
                 <!-- Aviso de modo de simulação -->
                 <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,16"
                         Background="{StaticResource WarningSoftBrush}" BorderBrush="Transparent"
@@ -343,6 +394,51 @@
                             <TextBlock Text="Não funcionou — chamar suporte" />
                         </StackPanel>
                     </Button>
+                </StackPanel>
+
+                <!-- Botões: resposta do diagnóstico -->
+                <StackPanel Grid.Row="3" Margin="0,16,0,0"
+                            Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Diagnosed}">
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding RestartCommand}" Margin="0,0,0,10"
+                            Visibility="{Binding Verdict.SuggestRestart, Converter={StaticResource BoolVisibility}, FallbackValue=Collapsed}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" Margin="0,0,10,0" />
+                            <TextBlock Text="Reiniciar o computador" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Há um problema para resolver: testar de novo depois de mexer no cabo, no roteador... -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Button Style="{StaticResource PrimaryButton}" Content="Testar de novo" Command="{Binding RunAgainCommand}" />
+                        <Button Style="{StaticResource SecondaryButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}"
+                                Margin="0,10,0,0" />
+                    </StackPanel>
+
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Button Style="{StaticResource SuccessButton}" Content="{Binding CurrentAction.ResolvedText}"
+                                Command="{Binding ResolvedCommand}" />
+                        <Button Style="{StaticResource DangerOutlineButton}" Content="{Binding CurrentAction.NotResolvedText}"
+                                Command="{Binding NotResolvedCommand}" Margin="0,10,0,0" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Botões: falha -->
