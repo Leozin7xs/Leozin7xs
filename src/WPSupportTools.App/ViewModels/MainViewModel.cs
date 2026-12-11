@@ -74,6 +74,7 @@ public sealed class MainViewModel : ObservableObject
         ConfirmInputCommand = new RelayCommand(ConfirmInput, () => !IsBusy);
         RunAgainCommand = new RelayCommand(() => { if (CurrentAction is { } action) _ = RunAsync(action); }, () => !IsBusy);
         RestartCommand = new RelayCommand(RestartComputer, () => !IsBusy);
+        TechnicianCommand = new RelayCommand(() => _ = OpenTechnicianAreaAsync(), () => !IsBusy && !_openingTechnician);
         RefreshInstallState();
 
         Unit = _unitStore.Load();
@@ -235,6 +236,43 @@ public sealed class MainViewModel : ObservableObject
                 AppInfo.Name, MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
         {
             ((App)Application.Current).OpenInstalledAndExit();
+        }
+    }
+
+    // ---------------- Área do técnico ----------------
+
+    private bool _openingTechnician;
+
+    public ICommand TechnicianCommand { get; }
+
+    /// <summary>Abre outra janela, sempre com a senha de administrador (o serviço não participa).</summary>
+    private async Task OpenTechnicianAreaAsync()
+    {
+        _openingTechnician = true;
+        try
+        {
+            // Process.Start bloqueia enquanto o aviso do UAC está aberto; por isso fora da thread da interface.
+            await Task.Run(() => Process.Start(new ProcessStartInfo
+            {
+                FileName = Environment.ProcessPath!,
+                Arguments = App.TechnicianArgument,
+                UseShellExecute = true,
+                Verb = "runas",
+            })?.Dispose());
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == NativeMethods.ErrorCancelled)
+        {
+            _log.Write(LogLevel.Info, "Área do técnico: permissão de administrador não concedida.");
+        }
+        catch (Win32Exception ex)
+        {
+            _log.Write(LogLevel.Error, $"Área do técnico: {ex.Message}");
+            MessageBox.Show("Não foi possível abrir a área do técnico.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _openingTechnician = false;
+            CommandManager.InvalidateRequerySuggested();
         }
     }
 

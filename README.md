@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.7.9):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.8.0):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -295,6 +295,16 @@ pasta por um atalho e fazê-lo apagar outra coisa.
 **Resposta:** os dois diagnósticos terminam numa resposta (`Verdict`), verde, amarela ou vermelha, em vez de "Correção
 concluída". Vermelha conta como falha no painel (com o log); amarela e verde perguntam se melhorou.
 
+## Área do técnico (link no rodapé, v0.8.0)
+
+Abre outra janela, **sempre com a senha de administrador** (`--tecnico`, via UAC). Nunca passa pelo serviço: ele
+executa sem senha para qualquer usuário do PC, então ferramenta de técnico não pode estar na lista dele.
+
+**Mapa do disco** (`Modules/Technician`): mostra em blocos o que ocupa espaço, pasta por pasta, e os 200 maiores
+arquivos. Só lê nomes e tamanhos; não há botão de apagar. Não segue atalhos de pasta, mas entra no OneDrive
+(arquivos que estão só na nuvem contam zero). Arquivos repetidos por "hard link" contam mais de uma vez, então a
+pasta `Windows` aparece um pouco maior do que é.
+
 ## Elevação de privilégios (serviço ou UAC)
 
 Com o **serviço instalado**, a interface envia o pedido pelo canal local `WPSupportTools.Service` e o
@@ -322,7 +332,7 @@ Recomendações de implantação:
 - Local: `%LOCALAPPDATA%\WPSupportTools\Logs\wpst-AAAAMMDD.log` (um arquivo por dia).
 - Registra: data/hora, versão, cada etapa (ID, nome, resultado), mensagem de erro, retorno do usuário.
 - Não registra nome de usuário, nome do computador, nomes de documentos nem dados pessoais.
-- Botão "Abrir pasta de logs" no rodapé.
+- Botão "Pasta de logs" no rodapé.
 
 Exemplo:
 

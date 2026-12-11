@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using WPSupportTools.App.Elevation;
 using WPSupportTools.App.Service;
+using WPSupportTools.App.Technician;
 using WPSupportTools.App.ViewModels;
 using WPSupportTools.Core;
 using WPSupportTools.Core.Execution;
@@ -14,6 +15,8 @@ namespace WPSupportTools.App;
 
 public partial class App : Application
 {
+    internal const string TechnicianArgument = "--tecnico";
+
     private Mutex? _singleInstance;
     private IAppLog? _log;
 
@@ -39,6 +42,26 @@ public partial class App : Application
         if (e.Args is ["--capturar-modelo"])
         {
             Shutdown(LabelModelCaptureCommand.Run());
+            return;
+        }
+
+        // Área do técnico (iniciada pela própria interface, sempre via UAC; nunca pelo serviço).
+        if (e.Args is [TechnicianArgument])
+        {
+            if (!Environment.IsPrivilegedProcess)
+            {
+                MessageBox.Show("A área do técnico precisa de permissão de administrador.", AppInfo.Name,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                Shutdown(2);
+                return;
+            }
+
+            _log = new FileAppLog();
+            DispatcherUnhandledException += OnUnhandledException;
+            _log.Write(LogLevel.Info, $"Área do técnico aberta ({AppInfo.Name} v{AppInfo.Version}).");
+            var technician = new TechnicianWindow(new TechnicianViewModel(_log));
+            technician.Closed += (_, _) => Shutdown();
+            technician.Show();
             return;
         }
 

@@ -483,8 +483,10 @@
         <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="32,10"
                 Background="{StaticResource SurfaceBrush}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Abrir pasta de logs"
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Pasta de logs"
                         Command="{Binding OpenLogsCommand}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Área do técnico"
+                        Command="{Binding TechnicianCommand}" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Alterar unidade"
                         Command="{Binding ChangeUnitCommand}"
                         Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}" />
