@@ -40,9 +40,9 @@ internal sealed class WindowsProcessLauncher : IProcessLauncher
 
     public bool FileExists(string path) => File.Exists(path);
 
-    public void Start(string executablePath)
+    public void Start(string executablePath, string? arguments = null)
     {
-        using var _ = Process.Start(new ProcessStartInfo(executablePath)
+        using var _ = Process.Start(new ProcessStartInfo(executablePath, arguments ?? "")
         {
             UseShellExecute = true,
             WorkingDirectory = Path.GetDirectoryName(executablePath),

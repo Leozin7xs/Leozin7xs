@@ -76,7 +76,11 @@ internal sealed class TSPrintPrinterSwitch(
         if (executablePath is null || !platform.Processes.FileExists(executablePath))
             return false;
 
-        platform.Processes.Start(executablePath);
+        // O TSPrint do UniLab novo é o próprio UniLab: abre sem parâmetro.
+        platform.Processes.Start(executablePath,
+            string.Equals(executablePath, Unilab.UnilabCloud.Executable, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : PrintingConstants.TSPrintStartArguments);
 
         var deadline = platform.Now() + PrintingConstants.TSPrintStartTimeout;
         while (platform.Now() < deadline)

@@ -15,17 +15,29 @@ public sealed class CheckLabelSizeProcedure(PlatformServices platform) : IProced
 
     public Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
-        var printer = context.State.GetText(LabelState.PrinterName)
-                      ?? throw new InvalidOperationException("Etiquetadora não localizada.");
+        var targets = LabelState.Targets(context.State);
+        if (targets.Count == 0)
+            throw new InvalidOperationException("Etiquetadora não localizada.");
 
-        var data = platform.Preferences.Read(printer);
-        context.Log($"Preferências de '{printer}': {Describe(data)}.");
+        var wrong = new List<string>();
+        string? lastDescription = null;
+        foreach (var (printer, _) in targets)
+        {
+            var data = platform.Preferences.Read(printer);
+            context.Log($"Preferências de '{printer}': {Describe(data)}.");
+            if (!IsStandard(data))
+            {
+                wrong.Add(printer);
+                lastDescription = Describe(data);
+            }
+        }
 
-        var ok = IsStandard(data);
-        context.State.Set(LabelState.SizeNeedsFix, !ok);
-        return Task.FromResult(ProcedureResult.Ok(ok
+        context.State.Set(LabelState.SizeNeedsFix, wrong.Count > 0);
+        return Task.FromResult(ProcedureResult.Ok(wrong.Count == 0
             ? "Tamanho (50,8 × 25,4 mm) e gráficos no padrão."
-            : $"Fora do padrão: {Describe(data)}. Será corrigido."));
+            : targets.Count == 1
+                ? $"Fora do padrão: {lastDescription}. Será corrigido."
+                : $"Fora do padrão em {string.Join(", ", wrong)}. Será corrigido."));
     }
 
     internal static bool IsStandard(byte[] devMode) => IsStandardSize(new DevMode(devMode)) && ZebraGraphics.IsStandard(devMode);

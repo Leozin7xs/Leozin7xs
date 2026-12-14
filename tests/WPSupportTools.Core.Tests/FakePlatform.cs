@@ -235,8 +235,14 @@ internal sealed class FakeRawPrinter : IRawPrinter
 {
     public List<(string Printer, string Document, string Text)> Sent { get; } = [];
 
-    public void Send(string printerName, string documentName, byte[] data) =>
+    /// <summary>Chamado a cada envio (ex.: deixar o documento parado na fila de uma Zebra sem aparelho).</summary>
+    public Action<string>? OnSend { get; set; }
+
+    public void Send(string printerName, string documentName, byte[] data)
+    {
         Sent.Add((printerName, documentName, System.Text.Encoding.ASCII.GetString(data)));
+        OnSend?.Invoke(printerName);
+    }
 }
 
 internal sealed class FakePrintQueue : IPrintQueue
@@ -348,6 +354,9 @@ internal sealed class FakeProcesses : IProcessLauncher
     public HashSet<string> ExistingFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> Started { get; } = [];
 
+    /// <summary>Parâmetros de cada abertura, na mesma ordem de <see cref="Started"/>.</summary>
+    public List<string?> StartArguments { get; } = [];
+
     public IReadOnlyList<RunningProcess> FindInCurrentSession(string processName)
     {
         var found = new List<RunningProcess>();
@@ -362,9 +371,10 @@ internal sealed class FakeProcesses : IProcessLauncher
 
     public bool FileExists(string path) => ExistingFiles.Contains(path);
 
-    public void Start(string executablePath)
+    public void Start(string executablePath, string? arguments = null)
     {
         Started.Add(executablePath);
+        StartArguments.Add(arguments);
         if (string.Equals(executablePath, Core.Modules.Unilab.UnilabCloud.Executable, StringComparison.OrdinalIgnoreCase))
             UnilabCloudRunning = OpensSuccessfully;
         else

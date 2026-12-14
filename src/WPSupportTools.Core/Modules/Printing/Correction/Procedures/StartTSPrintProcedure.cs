@@ -38,7 +38,7 @@ public sealed class StartTSPrintProcedure(PlatformServices platform, string? exe
         if (!platform.Processes.FileExists(executablePath))
             return ProcedureResult.Fail("TSPrint não encontrado no local esperado. Nada foi aberto.", executablePath);
 
-        platform.Processes.Start(executablePath);
+        platform.Processes.Start(executablePath, PrintingConstants.TSPrintStartArguments);
 
         var deadline = platform.Now() + PrintingConstants.TSPrintStartTimeout;
         while (platform.Now() < deadline)

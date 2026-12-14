@@ -2,7 +2,12 @@ using WPSupportTools.Core.Platform;
 
 namespace WPSupportTools.Core.Modules.Printing.Labels;
 
-public sealed record LabelPrinterChoice(InstalledPrinter? Printer, ZebraLanguage? Language, string Message);
+/// <param name="Candidates">Sem escolha (<paramref name="Printer"/> null) mas com Zebras ligadas que poderiam ser a certa:
+/// a etapa testa quais respondem e, se ainda sobrar mais de uma, ajusta todas.</param>
+public sealed record LabelPrinterChoice(InstalledPrinter? Printer, ZebraLanguage? Language, string Message)
+{
+    public IReadOnlyList<InstalledPrinter> Candidates { get; init; } = [];
+}
 
 /// <summary>
 /// Escolhe a etiquetadora Zebra deste computador, sem adivinhar:
@@ -90,7 +95,10 @@ public static class LabelPrinterSelector
               "Não foi possível ver no TSPrint qual é a usada. Chame o técnico."
             : $"Há mais de uma etiquetadora ativa neste computador: {names}. " +
               $"O TSPrint está configurado para \"{tsprintLabelPrinter.Trim()}\", que " +
-              $"{(fromTSPrint is null ? "não está instalada" : "está desligada ou desconectada")}. Chame o técnico.");
+              $"{(fromTSPrint is null ? "não está instalada" : "está desligada ou desconectada")}. Chame o técnico.")
+        {
+            Candidates = candidates,
+        };
     }
 
     private static LabelPrinterChoice Chosen(InstalledPrinter printer, string reason) =>

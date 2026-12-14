@@ -5,9 +5,9 @@ namespace WPSupportTools.Core.Modules.Printing.Correction;
 
 /// <summary>
 /// Decide em qual impressora o TSPrint deve imprimir os documentos A4 (pasta "root").
-/// Só troca quando a configurada não existe ou está desligada/sem comunicação E existe exatamente uma outra
-/// impressora física funcionando. Com mais de uma possível, não adivinha. Se a configurada só precisa de
-/// atenção (sem papel, tampa aberta...), avisa e não troca.
+/// Só troca quando a configurada não existe ou está desligada/sem comunicação E existe outra impressora física
+/// funcionando. Com mais de uma possível, usa a padrão do Windows; se a padrão não é uma delas, não adivinha.
+/// Se a configurada só precisa de atenção (sem papel, tampa aberta...), avisa e não troca.
 /// </summary>
 public static class DocumentPrinterSelector
 {
@@ -41,6 +41,9 @@ public static class DocumentPrinterSelector
             : $"A impressora do TSPrint ('{tsprintPrinter}') está desligada ou com erro";
 
         var working = candidates.Where(p => !p.IsOffline && p.Problem is null && !SameName(p, tsprintPrinter)).ToList();
+        if (working.Count > 1 && DefaultOf(working) is { } standard)
+            return new Choice(standard, $"{problem}; trocando para '{standard.Name}', a padrão do Windows.");
+
         return working.Count switch
         {
             1 => new Choice(working[0], $"{problem}; trocando para '{working[0].Name}', a que está funcionando."),
@@ -52,10 +55,13 @@ public static class DocumentPrinterSelector
         };
     }
 
-    /// <summary>O TSPrint não tem impressora A4: usa a única impressora física funcionando, se houver só uma.</summary>
+    /// <summary>O TSPrint não tem impressora A4: usa a única impressora física funcionando ou, havendo várias, a padrão do Windows.</summary>
     public static Choice SelectForEmptyTSPrint(IReadOnlyList<InstalledPrinter> printers)
     {
         var working = printers.Where(p => IsPhysicalDocumentPrinter(p) && !p.IsOffline && p.Problem is null).ToList();
+        if (working.Count > 1 && DefaultOf(working) is { } standard)
+            return new Choice(standard, $"O TSPrint está sem impressora A4; usando '{standard.Name}', a padrão do Windows.");
+
         return working.Count switch
         {
             1 => new Choice(working[0], $"O TSPrint está sem impressora A4; usando '{working[0].Name}', a que está funcionando."),
@@ -66,6 +72,8 @@ public static class DocumentPrinterSelector
                 "Chame o suporte para escolher a certa.", Ambiguous: true),
         };
     }
+
+    private static InstalledPrinter? DefaultOf(IEnumerable<InstalledPrinter> working) => working.FirstOrDefault(p => p.IsDefault);
 
     private static bool SameName(InstalledPrinter p, string name) =>
         string.Equals(p.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase);

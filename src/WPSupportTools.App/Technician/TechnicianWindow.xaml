@@ -68,6 +68,35 @@
                            Foreground="{StaticResource MutedTextBrush}" />
             </StackPanel>
         </DataTemplate>
+
+        <!-- Remover apps: caixa de marcar, nome, de onde é e o resultado -->
+        <DataTemplate x:Key="AppRowTemplate" DataType="{x:Type t:AppRow}">
+            <Border Padding="10,7" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <TextBlock x:Name="Result" DockPanel.Dock="Right" Text="{Binding Result}" FontSize="12" MaxWidth="380"
+                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" TextAlignment="Right"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                    <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="{Binding Name}">
+                        <StackPanel Margin="6,0,0,0">
+                            <TextBlock x:Name="AppName" Text="{Binding Name}" FontSize="13" Foreground="{StaticResource TextBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource MutedTextBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </CheckBox>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Failed}" Value="True">
+                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Removed}" Value="True">
+                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                    <Setter TargetName="AppName" Property="TextDecorations" Value="Strikethrough" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -79,12 +108,14 @@
         <Border Background="{StaticResource AccentBrush}" Padding="24,16">
             <StackPanel>
                 <TextBlock Text="Área do técnico" FontSize="20" FontWeight="SemiBold" Foreground="White" />
-                <TextBlock Text="Mapa do disco: mostra o que está ocupando espaço. Só leitura, nada é apagado." FontSize="13"
+                <TextBlock Text="Mapa do disco (só leitura) e remoção de apps. Nada sai sem você confirmar." FontSize="13"
                            Foreground="#D6E4F3" Margin="0,2,0,0" />
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="1" Margin="24,16,24,20">
+        <TabControl Grid.Row="1" Margin="16,12,16,0" BorderThickness="0" Background="Transparent">
+        <TabItem Header="Mapa do disco" Padding="14,7" FontSize="13">
+        <Grid Margin="8,16,8,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -163,5 +194,52 @@
                 </Border>
             </Grid>
         </Grid>
+        </TabItem>
+
+        <TabItem Header="Remover apps" Padding="14,7" FontSize="13">
+            <Grid Margin="8,16,8,20" DataContext="{Binding Apps}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Command="{Binding ReadCommand}" Padding="16,8" FontSize="13"
+                            Content="{Binding ReadText}" Visibility="{Binding IsIdle, Converter={StaticResource BoolVisibility}}" />
+                    <Button DockPanel.Dock="Left" Style="{StaticResource DangerOutlineButton}" Command="{Binding RemoveCommand}" Padding="16,8"
+                            Margin="10,0,0,0" FontSize="13" Content="Remover marcados"
+                            Visibility="{Binding HasList, Converter={StaticResource BoolVisibility}}" />
+                    <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding StopCommand}" Padding="16,8"
+                            Margin="10,0,0,0" FontSize="13" Content="Parar"
+                            Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
+                    <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" Margin="16,0,0,0"
+                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+
+                <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="4" BorderThickness="0" Margin="0,14,0,0"
+                             Background="{StaticResource BorderBrush}" Foreground="{StaticResource AccentBrush}"
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
+
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="6" Margin="0,14,0,0"
+                        Visibility="{Binding HasList, Converter={StaticResource BoolVisibility}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="4,0">
+                            <TextBlock Text="Lixo conhecido: já vem marcado" FontSize="14" FontWeight="SemiBold" Margin="6,8,0,4"
+                                       Foreground="{StaticResource TextBrush}" Visibility="{Binding HasJunk, Converter={StaticResource BoolVisibility}}" />
+                            <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource AppRowTemplate}" Focusable="False" />
+                            <TextBlock Text="Outros: marque o que quiser remover" FontSize="14" FontWeight="SemiBold" Margin="6,18,0,4"
+                                       Foreground="{StaticResource TextBrush}" Visibility="{Binding HasOther, Converter={StaticResource BoolVisibility}}" />
+                            <ItemsControl ItemsSource="{Binding Other}" ItemTemplate="{StaticResource AppRowTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <TextBlock Grid.Row="3" Text="{Binding ProtectedText}" FontSize="12" Margin="2,8,0,0" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedTextBrush}" />
+            </Grid>
+        </TabItem>
+        </TabControl>
     </Grid>
 </Window>

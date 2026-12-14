@@ -12,12 +12,17 @@ public sealed class CalibrateLabelPrinterProcedure(PlatformServices platform) : 
 
     public Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
-        var printer = context.State.GetText(LabelState.PrinterName)
-                      ?? throw new InvalidOperationException("Etiquetadora não localizada.");
-        var language = Enum.Parse<ZebraLanguage>(context.State.GetText(LabelState.Language) ?? "");
+        var targets = LabelState.Targets(context.State);
+        if (targets.Count == 0)
+            throw new InvalidOperationException("Etiquetadora não localizada.");
 
-        platform.Raw.Send(printer, "WP Support Tools - calibração", ZebraModel.CalibrationCommand(language));
-        context.Log($"Comando de calibração ({language}) enviado para '{printer}'.");
-        return Task.FromResult(ProcedureResult.Ok("Calibração enviada. A etiquetadora vai avançar algumas etiquetas."));
+        foreach (var (printer, language) in targets)
+        {
+            platform.Raw.Send(printer, "WP Support Tools - calibração", ZebraModel.CalibrationCommand(language));
+            context.Log($"Comando de calibração ({language}) enviado para '{printer}'.");
+        }
+        return Task.FromResult(ProcedureResult.Ok(targets.Count == 1
+            ? "Calibração enviada. A etiquetadora vai avançar algumas etiquetas."
+            : $"Calibração enviada para as {targets.Count} etiquetadoras."));
     }
 }

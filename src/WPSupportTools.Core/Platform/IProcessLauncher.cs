@@ -11,7 +11,7 @@ public interface IProcessLauncher
     bool FileExists(string path);
 
     /// <summary>Abre o programa como o usuário atual (sem elevação).</summary>
-    void Start(string executablePath);
+    void Start(string executablePath, string? arguments = null);
 
     /// <summary>Encerra o processo e espera ele sair. False se não conseguiu.</summary>
     bool Close(int processId, TimeSpan timeout);

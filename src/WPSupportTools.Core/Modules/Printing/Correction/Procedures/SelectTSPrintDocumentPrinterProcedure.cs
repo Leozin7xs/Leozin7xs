@@ -6,8 +6,8 @@ namespace WPSupportTools.Core.Modules.Printing.Correction.Procedures;
 
 /// <summary>
 /// Confere se o TSPrint imprime os documentos A4 (pasta "root") numa impressora que está funcionando.
-/// Se ela não existe ou está desligada/com erro e há exatamente uma outra funcionando, troca no TSPrint
-/// (só o nome dessa pasta; fecha e reabre o TSPrint).
+/// Se ela não existe ou está desligada/com erro e há outra funcionando (havendo várias, a padrão do Windows),
+/// troca no TSPrint (só o nome dessa pasta; fecha e reabre o TSPrint).
 /// </summary>
 public sealed class SelectTSPrintDocumentPrinterProcedure(PlatformServices platform, string? executablePath) : IProcedure
 {

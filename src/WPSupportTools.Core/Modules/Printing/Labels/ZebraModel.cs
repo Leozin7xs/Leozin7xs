@@ -37,6 +37,16 @@ public static class ZebraModel
         _ => "\r\nxa\r\n",
     });
 
+    /// <summary>
+    /// Comando que não imprime nada, só para ver se a fila da impressora consegue entregar (o aparelho está lá):
+    /// ZPL "~HS" (pede o estado); EPL "N" (limpa a memória da etiqueta, sem imprimir).
+    /// </summary>
+    public static byte[] ProbeCommand(ZebraLanguage language) => Ascii(language switch
+    {
+        ZebraLanguage.Zpl => "~HS\r\n",
+        _ => "\r\nN\r\n",
+    });
+
     /// <summary>Etiqueta de teste 2 × 1 pol enviada direto à impressora (não depende do driver).</summary>
     public static byte[] TestLabel(ZebraLanguage language) => Ascii(language switch
     {

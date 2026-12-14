@@ -20,6 +20,27 @@ public static class LabelState
     public const string Language = "labels.language";
     public const string SizeNeedsFix = "labels.size-needs-fix";
 
+    /// <summary>
+    /// Outras Zebras ajustadas junto com a principal, quando não deu para saber qual é a usada
+    /// (uma por linha: nome, tabulação, linguagem).
+    /// </summary>
+    public const string OtherPrinters = "labels.others";
+
+    /// <summary>A principal primeiro, depois as outras (vazio se nenhuma foi localizada).</summary>
+    internal static IReadOnlyList<(string Name, ZebraLanguage Language)> Targets(WPSupportTools.Core.Procedures.RunState state)
+    {
+        var targets = new List<(string, ZebraLanguage)>();
+        if (state.GetText(PrinterName) is { } main && Enum.TryParse<ZebraLanguage>(state.GetText(Language), out var language))
+            targets.Add((main, language));
+        foreach (var line in (state.GetText(OtherPrinters) ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.Split('\t');
+            if (parts.Length == 2 && Enum.TryParse<ZebraLanguage>(parts[1], out var other))
+                targets.Add((parts[0], other));
+        }
+        return targets;
+    }
+
     /// <summary>O Windows não conseguiu listar as impressoras: reiniciar o serviço e procurar a etiquetadora de novo.</summary>
     public const string SpoolerHung = "labels.spooler-hung";
 

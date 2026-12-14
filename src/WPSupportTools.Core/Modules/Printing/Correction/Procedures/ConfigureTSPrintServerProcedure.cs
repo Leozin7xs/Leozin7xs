@@ -95,7 +95,12 @@ public sealed class ConfigureTSPrintServerProcedure(PlatformServices platform, s
         }
 
         if (UnilabCloud.LicenseOf(current) is not { } license)
-            return ProcedureResult.Fail("O UniLab novo deste PC está sem licença. Use o botão \"Instalar o UniLab\" para preencher.");
+        {
+            // Com o TSPrint antigo no PC, a unidade ainda usa o UniLab antigo: o novo sem licença não atrapalha.
+            return BothTSPrints.HasLegacy(platform, context)
+                ? ProcedureResult.NotNeeded("o UniLab novo está instalado mas sem licença; este PC usa o TSPrint antigo.")
+                : ProcedureResult.Fail("O UniLab novo deste PC está sem licença. Use o botão \"Instalar o UniLab\" para preencher.");
+        }
 
         var result = UnilabCloud.Apply(current, license, UnilabCloud.Password(license), []);
         if (result is null)

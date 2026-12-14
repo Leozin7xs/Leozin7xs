@@ -15,15 +15,25 @@ public sealed class FixLabelSizeProcedure(PlatformServices platform) : IProcedur
 
     public Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
-        var printer = context.State.GetText(LabelState.PrinterName)
-                      ?? throw new InvalidOperationException("Etiquetadora não localizada.");
+        var targets = LabelState.Targets(context.State);
+        if (targets.Count == 0)
+            throw new InvalidOperationException("Etiquetadora não localizada.");
 
-        var (before, after, ok) = ApplyStandard(platform.Preferences, printer);
-        context.Log($"Preferências de '{printer}': antes {before}; depois {after}.");
+        var changes = new List<string>();
+        var refused = new List<string>();
+        foreach (var (printer, _) in targets)
+        {
+            var (before, after, ok) = ApplyStandard(platform.Preferences, printer);
+            context.Log($"Preferências de '{printer}': antes {before}; depois {after}.");
+            if (!ok)
+                refused.Add($"{printer}: {after}");
+            else if (before != after)
+                changes.Add(targets.Count == 1 ? $"{before} → {after}" : printer);
+        }
 
-        return Task.FromResult(ok
-            ? ProcedureResult.Ok($"Corrigido: {before} → {after}.")
-            : ProcedureResult.Fail("O driver não aceitou o padrão da etiqueta.", $"Ficou: {after}"));
+        if (refused.Count > 0)
+            return Task.FromResult(ProcedureResult.Fail("O driver não aceitou o padrão da etiqueta.", "Ficou: " + string.Join("; ", refused)));
+        return Task.FromResult(ProcedureResult.Ok(changes.Count == 0 ? "Já estava no padrão." : $"Corrigido: {string.Join(", ", changes)}."));
     }
 
     /// <summary>Grava o padrão WP (tamanho, orientação e gráficos) e confere; não grava se já estiver no padrão.</summary>

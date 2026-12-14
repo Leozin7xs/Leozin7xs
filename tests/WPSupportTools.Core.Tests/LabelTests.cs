@@ -1,4 +1,4 @@
-﻿using WPSupportTools.Core.Execution;
+using WPSupportTools.Core.Execution;
 using WPSupportTools.Core.Modules;
 using WPSupportTools.Core.Modules.Printing.Correction.Procedures;
 using WPSupportTools.Core.Modules.Printing.Labels;
@@ -15,6 +15,8 @@ public sealed class LabelTests : IDisposable
 
     private readonly FakePlatform _fake = new();
     private readonly List<RunEvent> _events = [];
+
+    public LabelTests() => LocateLabelPrinterProcedure.ProbeWait = TimeSpan.FromMilliseconds(300);
 
     public void Dispose() => _fake.Dispose();
 
@@ -417,17 +419,92 @@ public sealed class LabelTests : IDisposable
         Assert.All(_fake.Raw.Sent, s => Assert.Equal(usbZebra, s.Printer));
     }
 
-    [Fact]
-    public async Task Two_online_zebras_without_tsprint_config_still_stop()
+    // ---------- Várias Zebras e nenhuma regra decide (caso real: Pontão) ----------
+
+    private const string PontaoCopy = "ZDesigner GC420t (EPL) (Copiar 1)";
+    private const string PontaoOriginal = "ZDesigner GC420t (EPL)";
+
+    private void PontaoPc()
     {
-        _fake.Printers.Add(Printer("A", Zd230));
-        _fake.Printers.Add(Printer("B", Gc420));
+        _fake.Printers.Add(new InstalledPrinter(PontaoCopy, Gc420, "USB002", false, false, UsbConnected: false));
+        _fake.Printers.Add(new InstalledPrinter(PontaoOriginal, Gc420, "USB001", false, false, UsbConnected: false));
+        foreach (var name in new[] { PontaoCopy, PontaoOriginal })
+            _fake.Preferences.DevModes[name] = FakePreferences.NewDevMode(name, 1040, 508);
+        _fake.TSPrintPrinterConfig = TSPrintConfig.Replace(OldTSPrintPrinter, PontaoCopy);
+        _fake.Processes.ExistingFiles.Add(TSPrintExe);
+    }
+
+    /// <summary>A Zebra conectada entrega o documento; a cópia sem aparelho deixa ele parado na fila.</summary>
+    private void OnlyThisOneIsConnected(string connected) =>
+        _fake.Raw.OnSend = printer =>
+        {
+            if (printer != connected)
+                _fake.Jobs.Add(new PrintJobInfo(printer, PrintJobStatus.Error, null));
+        };
+
+    [Fact]
+    public async Task Several_zebras_the_one_that_answers_is_used_and_tsprint_follows_it()
+    {
+        PontaoPc();
+        OnlyThisOneIsConnected(PontaoOriginal);
 
         var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
 
-        Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Equal(0, report.FailedStepIndex);
-        Assert.Empty(_fake.Raw.Sent);
+        Assert.True(report.Outcome == SequenceOutcome.Succeeded, string.Join(" | ", report.Results.Select(r => r.Message)));
+        Assert.Contains("a única que respondeu", report.Results[0].Message);
+        Assert.Equal(PontaoOriginal, TSPrintLabelPrinter.From(_fake.TSPrintPrinterConfig));
+        Assert.True(CheckLabelSizeProcedure.IsStandardSize(new DevMode(_fake.Preferences.DevModes[PontaoOriginal])));
+        // Fora o comando de teste (não imprime), calibração e etiqueta só na que respondeu.
+        Assert.All(_fake.Raw.Sent.Where(s => !s.Document.Contains("teste de conexão")), s => Assert.Equal(PontaoOriginal, s.Printer));
+        Assert.Equal("\r\nN\r\n", _fake.Raw.Sent.First(s => s.Printer == PontaoOriginal).Text);
+    }
+
+    [Fact]
+    public async Task Not_printing_flow_with_several_zebras_uses_the_one_that_answers()
+    {
+        PontaoPc();
+        OnlyThisOneIsConnected(PontaoOriginal);
+
+        var report = await RunAsync(LabelSequences.CreateNotPrinting(_fake.Build()));
+
+        Assert.True(report.Outcome == SequenceOutcome.Succeeded, string.Join(" | ", report.Results.Select(r => r.Message)));
+        Assert.Equal(PontaoOriginal, TSPrintLabelPrinter.From(_fake.TSPrintPrinterConfig));
+        Assert.Contains(_fake.Raw.Sent, s => s.Printer == PontaoOriginal && s.Document.Contains("etiqueta de teste"));
+    }
+
+    [Fact]
+    public async Task Several_zebras_and_none_answers_adjusts_all_of_them()
+    {
+        PontaoPc();
+        OnlyThisOneIsConnected("nenhuma");
+
+        var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
+
+        Assert.True(report.Outcome == SequenceOutcome.Succeeded, string.Join(" | ", report.Results.Select(r => r.Message)));
+        Assert.Contains("Todas serão ajustadas", report.Results[0].Message);
+        foreach (var name in new[] { PontaoCopy, PontaoOriginal })
+        {
+            Assert.True(CheckLabelSizeProcedure.IsStandardSize(new DevMode(_fake.Preferences.DevModes[name])));
+            Assert.Contains(_fake.Raw.Sent, s => s.Printer == name && s.Document.Contains("calibração"));
+            Assert.Contains(_fake.Raw.Sent, s => s.Printer == name && s.Document.Contains("etiqueta de teste"));
+        }
+        Assert.Equal(PontaoCopy, TSPrintLabelPrinter.From(_fake.TSPrintPrinterConfig));   // continua a do TSPrint
+        Assert.Null(_fake.LabelMemory.Pending);   // não dá para lembrar qual funcionou
+    }
+
+    [Fact]
+    public async Task Two_online_zebras_without_tsprint_config_are_both_adjusted()
+    {
+        _fake.Printers.Add(Printer("A", Zd230));
+        _fake.Printers.Add(Printer("B", Gc420));
+        _fake.Preferences.DevModes["A"] = FakePreferences.NewDevMode("A", 1040, 508);
+        _fake.Preferences.DevModes["B"] = FakePreferences.NewDevMode("B", 1040, 508);
+
+        var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
+
+        Assert.True(report.Outcome == SequenceOutcome.Succeeded, string.Join(" | ", report.Results.Select(r => r.Message)));
+        Assert.Contains(_fake.Raw.Sent, s => s.Printer == "A" && s.Text == "~JC\r\n");          // cada uma na sua linguagem
+        Assert.Contains(_fake.Raw.Sent, s => s.Printer == "B" && s.Text == "\r\nxa\r\n");
     }
 
     // ---------- Selecionar a etiquetadora no TSPrint ----------

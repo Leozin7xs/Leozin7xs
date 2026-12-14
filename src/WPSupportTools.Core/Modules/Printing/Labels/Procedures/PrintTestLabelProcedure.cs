@@ -15,12 +15,17 @@ public sealed class PrintTestLabelProcedure(PlatformServices platform) : IProced
 
     public Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
-        var printer = context.State.GetText(LabelState.PrinterName)
-                      ?? throw new InvalidOperationException("Etiquetadora não localizada.");
-        var language = Enum.Parse<ZebraLanguage>(context.State.GetText(LabelState.Language) ?? "");
+        var targets = LabelState.Targets(context.State);
+        if (targets.Count == 0)
+            throw new InvalidOperationException("Etiquetadora não localizada.");
 
-        platform.Raw.Send(printer, "WP Support Tools - etiqueta de teste", ZebraModel.TestLabel(language));
-        context.Log($"Etiqueta de teste ({language}) enviada para '{printer}'.");
-        return Task.FromResult(ProcedureResult.Ok("Etiqueta de teste enviada."));
+        foreach (var (printer, language) in targets)
+        {
+            platform.Raw.Send(printer, "WP Support Tools - etiqueta de teste", ZebraModel.TestLabel(language));
+            context.Log($"Etiqueta de teste ({language}) enviada para '{printer}'.");
+        }
+        return Task.FromResult(ProcedureResult.Ok(targets.Count == 1
+            ? "Etiqueta de teste enviada."
+            : $"Etiqueta de teste enviada para as {targets.Count} etiquetadoras."));
     }
 }

@@ -9,6 +9,12 @@ public static class PrintingConstants
     /// <summary>Tempo máximo para o serviço parar ou iniciar.</summary>
     public static readonly TimeSpan ServiceTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Parâmetro com que o TSPrint antigo abre já "Em execução" (o mesmo do atalho "Servidor de Impressão" que o
+    /// técnico cria). Sem ele, abre "Parado" e não imprime nada.
+    /// </summary>
+    public const string TSPrintStartArguments = "A";
+
     /// <summary>Nome do processo do TSPrint (TSPrint.exe).</summary>
     public const string TSPrintProcessName = "TSPrint";
 

@@ -1,16 +1,18 @@
 using System.Diagnostics;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using WPSupportTools.App.ViewModels;
 using WPSupportTools.Core.Logging;
 using WPSupportTools.Core.Modules.Technician;
+using WPSupportTools.Core.Platform;
 
 namespace WPSupportTools.App.Technician;
 
 public sealed record DriveChoice(string Path, string Text);
 
-/// <summary>Área do técnico: por enquanto, o mapa do disco. Só leitura.</summary>
+/// <summary>Área do técnico: mapa do disco (só leitura) e remover apps.</summary>
 public sealed class TechnicianViewModel : ObservableObject
 {
     private readonly IAppLog _log;
@@ -25,9 +27,12 @@ public sealed class TechnicianViewModel : ObservableObject
     private bool _isScanning;
     private string _status = "Escolha o disco e clique em \"Ler o disco\". Nada é apagado.";
 
-    public TechnicianViewModel(IAppLog log, IReadOnlyList<DriveChoice>? drives = null)
+    public TechnicianViewModel(IAppLog log, IReadOnlyList<DriveChoice>? drives = null, AppCleanupViewModel? apps = null)
     {
         _log = log;
+        Apps = apps ?? new AppCleanupViewModel(new WindowsAppInventory(), log, question =>
+            MessageBox.Show(question, "Remover apps", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) ==
+            MessageBoxResult.Yes);
         Drives = drives ?? ReadDrives();
         _selectedDrive = Drives.FirstOrDefault();
         _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -41,6 +46,8 @@ public sealed class TechnicianViewModel : ObservableObject
     }
 
     public IReadOnlyList<DriveChoice> Drives { get; }
+
+    public AppCleanupViewModel Apps { get; }
 
     public DriveChoice? SelectedDrive
     {
@@ -102,7 +109,11 @@ public sealed class TechnicianViewModel : ObservableObject
     public ICommand UpCommand { get; }
     public ICommand RevealCommand { get; }
 
-    public void Stop() => _cancel?.Cancel();
+    public void Stop()
+    {
+        _cancel?.Cancel();
+        Apps.Stop();
+    }
 
     internal async Task ScanAsync()
     {

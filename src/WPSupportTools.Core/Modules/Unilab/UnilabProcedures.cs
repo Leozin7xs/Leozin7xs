@@ -195,7 +195,7 @@ public sealed class ConfigureUnilabProcedure(PlatformServices platform) : IProce
             context.Log("Impressoras: o Windows não respondeu; as pastas do TSPrint ficam para configurar depois.");
         }
 
-        // Impressoras: as do TSPrint antigo, se estiverem funcionando; senão, a única que estiver funcionando.
+        // Impressoras: as do TSPrint antigo, se estiverem funcionando; senão, a que estiver funcionando (havendo várias, a padrão do Windows).
         var legacyPrinters = SafeRead(platform.TSPrintConfig.ReadPrinterConfig);
         var rules = new List<UnilabCloud.PrinterRule>();
         var notes = new List<string>();
@@ -206,7 +206,7 @@ public sealed class ConfigureUnilabProcedure(PlatformServices platform) : IProce
         // As pastas root (A4) e etiq sempre existem; a impressora só entra se for encontrada.
         rules.Add(new("root", a4Name, Print: true));
         if (a4Name is null)
-            notes.Add("impressora A4 não encontrada (nenhuma ou mais de uma funcionando); pasta root criada sem impressora");
+            notes.Add("impressora A4 não encontrada (nenhuma funcionando, ou mais de uma e nenhuma é a padrão); pasta root criada sem impressora");
 
         if (printers.FirstOrDefault(p => p.Name.Equals(PdfPrinter, StringComparison.OrdinalIgnoreCase)) is { } pdf)
             rules.Add(new("pdf", pdf.Name, Print: false));

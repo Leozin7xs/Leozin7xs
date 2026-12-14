@@ -88,6 +88,75 @@ public sealed class DocumentPrinterTests : IDisposable
         Assert.Contains("Chame o suporte", choice.Message);
     }
 
+    /// <summary>Caso real (Vila Branca): a do TSPrint não está no PC e há duas funcionando; a Brother é a padrão.</summary>
+    private const string VilaBrancaBrother = "Brother DCP-T820DW [94ddf83e6b19]";
+    private const string VilaBrancaOld = @"\\10.1.1.123\Brother DCP-T820DW Printer";
+    private const string VilaBrancaApoio = @"\\10.1.1.104\Apoio TS&";
+
+    private static List<InstalledPrinter> VilaBranca() =>
+    [
+        P(VilaBrancaApoio, "Brother DCP-T820DW Printer", "USB001"),
+        P(VilaBrancaBrother, "Microsoft IPP Class Driver", "WSD-94ddf83e6b19", isDefault: true),
+        P("Microsoft Print to PDF", "Microsoft Print To PDF", "PORTPROMPT:"),
+        P(@"\\10.1.1.123\ZDesigner GC420t (TS&)", "ZDesigner GC420t", "USB001"),
+    ];
+
+    [Fact]
+    public void With_several_working_the_windows_default_is_chosen()
+    {
+        var choice = DocumentPrinterSelector.Select(VilaBranca(), VilaBrancaOld);
+
+        Assert.Equal(VilaBrancaBrother, choice.SwitchTo?.Name);
+        Assert.False(choice.Ambiguous);
+        Assert.Contains("padrão do Windows", choice.Message);
+    }
+
+    [Fact]
+    public void Empty_tsprint_with_several_working_uses_the_windows_default() =>
+        Assert.Equal(VilaBrancaBrother, DocumentPrinterSelector.SelectForEmptyTSPrint(VilaBranca()).SwitchTo?.Name);
+
+    [Fact]
+    public void Default_that_is_pdf_is_never_chosen()
+    {
+        var printers = VilaBranca();
+        printers[1] = printers[1] with { IsDefault = false };
+        printers[2] = printers[2] with { IsDefault = true };
+
+        Assert.True(DocumentPrinterSelector.Select(printers, VilaBrancaOld).Ambiguous);
+        Assert.True(DocumentPrinterSelector.SelectForEmptyTSPrint(printers).Ambiguous);
+    }
+
+    [Fact]
+    public void Default_that_is_off_is_never_chosen()
+    {
+        var printers = VilaBranca();
+        printers[1] = printers[1] with { IsOffline = true };
+
+        Assert.Equal(VilaBrancaApoio, DocumentPrinterSelector.Select(printers, VilaBrancaOld).SwitchTo?.Name);
+    }
+
+    [Fact]
+    public void Working_tsprint_printer_wins_over_the_windows_default()
+    {
+        var choice = DocumentPrinterSelector.Select(VilaBranca(), VilaBrancaApoio);
+
+        Assert.Null(choice.SwitchTo);
+        Assert.True(choice.AlreadyWorking);
+    }
+
+    [Fact]
+    public async Task Print_fix_at_vila_branca_switches_to_the_windows_default()
+    {
+        _fake.Printers.AddRange(VilaBranca());
+        _fake.TSPrintPrinterConfig = Config.Replace(T820, VilaBrancaOld.Replace(@"\", @"\\"));
+        _fake.Processes.ExistingFiles.Add(PrintingConstants.TSPrintExecutablePath!);
+
+        var report = await RunFixAsync();
+
+        Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
+        Assert.Equal(VilaBrancaBrother, TSPrintFolderPrinter.PrinterOf(_fake.TSPrintPrinterConfig, PrintingConstants.TSPrintDocumentFolders));
+    }
+
     [Fact]
     public void Tsprint_printer_without_paper_is_not_swapped_and_the_message_says_why()
     {

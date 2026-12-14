@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.8.0):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.8.1):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -57,7 +57,7 @@ Procedimento manual da WP, definido em
    Se SIM → cancelar os documentos da impressora travada, net stop / net start spooler; se for compartilhada
             por outro computador e a fila não limpou, excluir e conectar de novo; conferir se destravou.
    Sempre → a impressora A4 do TSPrint (pasta "root") existe e está funcionando? Se não, e houver
-            exatamente uma outra funcionando, trocar no TSPrint.
+            outra funcionando, trocar no TSPrint (havendo várias, pela padrão do Windows).
    Se NÃO estava travada → ver se o TSPrint está aberto; se não estiver, abrir.
 ```
 
@@ -92,8 +92,9 @@ intervalo 2 s, URL `http://imp.unilab.app.br/tsprint`, código ADM `01451`, port
 - A do TSPrint está funcionando → nada muda.
 - Está instalada mas precisa de atenção (sem papel, sem tinta/toner, tampa aberta, papel atolado) → avisa e
   não troca: trocar de impressora não resolve.
-- Não está instalada ou está desligada/sem comunicação → troca, mas só se houver **exatamente uma** outra
-  funcionando. Nenhuma ou mais de uma → avisa e pede o suporte, sem mexer no TSPrint.
+- Não está instalada ou está desligada/sem comunicação → troca para a outra que estiver funcionando.
+  **Mais de uma → a padrão do Windows.** Nenhuma, ou várias e nenhuma é a padrão → avisa e pede o suporte, sem
+  mexer no TSPrint.
 
 Diagnóstico somente leitura para um PC com problema: `tools/diagnostico-impressoras.ps1`.
 
@@ -132,7 +133,8 @@ intervenção. Documento só demorando (sem erro) não conta. Spooler parado ou 
   usa o arquivo de impressoras (`conf\print_doc_cnf.data`) e o arquivo geral (`conf\geral_cnf.data`, conexão
   com o servidor). Só altera o que está fora do padrão WP (ver acima); o TSPrint é fechado antes e reaberto
   depois, e uma cópia do arquivo anterior fica em `%LOCALAPPDATA%\WPSupportTools\Backups`. A senha do servidor
-  nunca é registrada no log.
+  nunca é registrada no log. O TSPrint antigo é aberto com o parâmetro `A`, como no atalho "Servidor de
+  Impressão": sem ele abre "Parado" e não imprime (v0.8.1).
 
 ### Regras de execução
 
@@ -168,7 +170,7 @@ A atendente informa a **licença** (ex.: `@01451exemplo01`, o usuário do UniLab
   `01451aaa`), gravada mesmo que já exista outra: a do TSPrint antigo (e a do segredo `WPST_TSPRINT_TOKEN`) o
   servidor recusa (401 "Autenticação de cliente inválida"). A tela do UniLab sempre mostra o campo Senha vazio,
   mesmo com senha gravada.
-  Pastas: `root` (A4: a do TSPrint antigo, se funcionando, senão a única funcionando), `pdf` (Print to PDF, só
+  Pastas: `root` (A4: a do TSPrint antigo, se funcionando, senão a que estiver funcionando; havendo várias, a padrão do Windows), `pdf` (Print to PDF, só
   baixa) e `etiq` (Zebra; baixar e imprimir, sem girar, tamanho real). As pastas `root` e `etiq` são sempre
   criadas; sem impressora encontrada, ficam sem impressora e com baixar/imprimir em "Não" (com "Sim" e sem
   impressora o UniLab imprimiria na impressora padrão do Windows), e as impressões esperam no servidor. Quando a
@@ -191,6 +193,8 @@ A atendente informa a **licença** (ex.: `@01451exemplo01`, o usuário do UniLab
   "Conferindo a conexão do TSPrint", "Conferindo a impressora A4 no TSPrint" e "Conferindo a etiquetadora no
   TSPrint" arrumam os dois (v0.7.5). A mensagem diz o resultado de cada um ("UniLab novo: … TSPrint antigo: …") e
   a etapa falha se qualquer um falhar. O antigo só é reaberto se já estava aberto; o app nunca abre um que estava fechado.
+  UniLab novo instalado mas **sem licença** num PC com o TSPrint antigo: a unidade ainda usa o antigo, então o novo
+  é deixado de lado em vez de derrubar a correção (v0.8.1). Sem o TSPrint antigo, continua pedindo "Instalar o UniLab".
 
 **Lista de impressoras:** pelo WMI (`Win32_Printer`); se ele der erro (acontece em alguns PCs com a fila
 funcionando), a lista vem direto do serviço de impressão (`EnumPrinters`, nível 2) e o log registra o erro do WMI
@@ -209,7 +213,10 @@ vê no registro quais portas USB001... têm aparelho, em `DeviceClasses\{28d78fa
 isso, deixa de fora as de porta USB sem aparelho e usa a única que sobrar, **a última que funcionou neste PC**
 (anotada quando a funcionária responde "Funcionou", em `%LOCALAPPDATA%\WPSupportTools\etiquetadora.json`),
 qualquer uma se todas estiverem **no mesmo endereço de rede** (a mesma Zebra instalada várias vezes; endereço lido
-das portas em `Control\Print\Monitors\*\Ports`) ou a padrão do Windows; senão não adivinha e pede o técnico (v0.7.6).
+das portas em `Control\Print\Monitors\*\Ports`) ou a padrão do Windows (v0.7.6). **Se nada disso decide** (v0.8.1): manda para cada uma um comando que não
+imprime (ZPL `~HS`, EPL `N`) e espera até 8 s. A que entregou (fila vazia) é a conectada: só ela é usada e vai para o
+TSPrint. Se mais de uma entregou, ou nenhuma (aparelho desligado, fila parada), **ajusta todas**: tamanho e gráficos,
+calibração e etiqueta de teste em cada uma; o TSPrint fica com a dele, a padrão do Windows ou a primeira.
 Na disputa entre várias, as instaladas numa porta paralela/serial (LPT1, COM3...) também ficam de fora, porque nos PCs
 das unidades não há Zebra nelas; uma assim só é usada se for a única ligada ou a do TSPrint (v0.7.8). Conexões com
 Zebra compartilhada por outro PC não usam os dados das portas deste PC (a "USB001" delas é a do outro computador).
@@ -295,7 +302,7 @@ pasta por um atalho e fazê-lo apagar outra coisa.
 **Resposta:** os dois diagnósticos terminam numa resposta (`Verdict`), verde, amarela ou vermelha, em vez de "Correção
 concluída". Vermelha conta como falha no painel (com o log); amarela e verde perguntam se melhorou.
 
-## Área do técnico (link no rodapé, v0.8.0)
+## Área do técnico (link no rodapé, v0.8.1)
 
 Abre outra janela, **sempre com a senha de administrador** (`--tecnico`, via UAC). Nunca passa pelo serviço: ele
 executa sem senha para qualquer usuário do PC, então ferramenta de técnico não pode estar na lista dele.
@@ -304,6 +311,25 @@ executa sem senha para qualquer usuário do PC, então ferramenta de técnico n�
 arquivos. Só lê nomes e tamanhos; não há botão de apagar. Não segue atalhos de pasta, mas entra no OneDrive
 (arquivos que estão só na nuvem contam zero). Arquivos repetidos por "hard link" contam mais de uma vez, então a
 pasta `Windows` aparece um pouco maior do que é.
+
+**Remover apps** (v0.8.1, `AppCatalog`, `AppCleanup`, `WindowsAppInventory`): lista os apps da Store (de todos os
+usuários e os provisionados, que voltariam a cada usuário novo) e os programas instalados para o computador, em três
+grupos:
+- **Lixo conhecido, já marcado:** Xbox, Clima/Notícias (MSN), Solitaire, Dicas, Skype, Spotify, Candy Crush, Cortana,
+  Vincular ao Celular, propaganda do Microsoft 365 e afins; e os antivírus de brinde (McAfee, Norton, Avast, AVG,
+  Avira, WildTangent).
+- **Outros, desmarcados:** o técnico decide (TeamViewer, OneDrive, antivírus que pode ser o pago da empresa...).
+- **Protegidos, fora da lista** (só contados): base do Windows (Store, App Installer/winget, Fotos, Calculadora,
+  Ferramenta de Captura, extensões de mídia, Visual C++, .NET, Edge), drivers e utilitários de fabricante (Intel,
+  Realtek, NVIDIA, AMD, HP, Dell, Lenovo...), impressão (Zebra, Brother, Epson...), UniLab, TSPrint, leitor biométrico
+  e o que a WP instala (AnyDesk, RustDesk, Chrome, Acrobat, WinRAR, Flameshot, Office, WP Support Tools). Mesmo se
+  pedido, um protegido não é removido. O Windows Defender é parte do Windows e não aparece.
+
+Pergunta antes de remover. Store: `Remove-AppxPackage -AllUsers` e `Remove-AppxProvisionedPackage`. Programas: MSI
+sem janela (`msiexec /x {código} /qn`), o comando silencioso que o programa informa, ou a janela do próprio
+desinstalador (o app espera o técnico terminar). Depois confere se saiu mesmo. Só lê programas de HKLM: os de HKCU são
+do usuário que digitou a senha de administrador, e qualquer usuário pode gravar lá um comando que a janela elevada
+executaria.
 
 ## Elevação de privilégios (serviço ou UAC)
 

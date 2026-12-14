@@ -21,7 +21,10 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool 
     public string Id => again ? "labels.locate-again" : "labels.locate";
     public string DisplayName => again ? "Localizando a etiquetadora de novo" : "Localizando a etiquetadora";
     public bool RequiresElevation => false;
-    public TimeSpan Timeout => ListTimeout + TimeSpan.FromSeconds(10);
+    public TimeSpan Timeout => ListTimeout + ProbeWait + TimeSpan.FromSeconds(10);
+
+    /// <summary>Quanto esperar as filas entregarem o comando de teste, quando há várias Zebras possíveis.</summary>
+    internal static TimeSpan ProbeWait { get; set; } = TimeSpan.FromSeconds(8);
 
     public async Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
@@ -63,6 +66,8 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool 
             context.Log($"Última etiquetadora que funcionou neste computador: '{lastWorking}'.");
 
         var choice = LabelPrinterSelector.Select(printers, tsprintLabelPrinter, lastWorking);
+        if (choice.Printer is null && choice.Candidates.Count > 1)
+            return await SeveralAsync(context, choice, tsprintLabelPrinter, cancellationToken);
         if (choice.Printer is null || choice.Language is null)
             return ProcedureResult.Fail(choice.Message);
 
@@ -71,6 +76,97 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool 
         context.State.SetText(LabelState.PrinterName, choice.Printer.Name);
         context.State.SetText(LabelState.Language, choice.Language.Value.ToString());
         return ProcedureResult.Ok($"{choice.Printer.Name} ({choice.Language.Value.ToString().ToUpperInvariant()}).");
+    }
+
+    /// <summary>
+    /// Várias Zebras e nenhuma regra decide: manda para cada uma um comando que não imprime e vê quais filas
+    /// entregam (o aparelho está conectado). Uma só → é ela. Mais de uma, ou nenhuma (fila parada, aparelho
+    /// desligado...) → ajusta todas; o TSPrint fica com a dele, a padrão do Windows ou a primeira.
+    /// </summary>
+    private async Task<ProcedureResult> SeveralAsync(
+        ProcedureContext context, LabelPrinterChoice choice, string? tsprintLabelPrinter, CancellationToken cancellationToken)
+    {
+        context.Log(choice.Message);
+        var candidates = choice.Candidates;
+        var responding = await ProbeAsync(context, candidates, cancellationToken);
+
+        if (responding.Count == 1)
+        {
+            var only = responding[0];
+            context.Log($"Etiquetadora: {only.Name} (a única que respondeu).");
+            platform.LabelMemory?.Chosen(only.Name);
+            SetTargets(context, only, []);
+            return ProcedureResult.Ok($"{only.Name} ({LanguageText(only)}), a única que respondeu.");
+        }
+
+        var pool = responding.Count > 1 ? responding : candidates;
+        var main = pool.FirstOrDefault(p => !string.IsNullOrWhiteSpace(tsprintLabelPrinter) &&
+                                            string.Equals(p.Name.Trim(), tsprintLabelPrinter.Trim(), StringComparison.OrdinalIgnoreCase))
+                   ?? pool.FirstOrDefault(p => p.IsDefault)
+                   ?? pool.OrderBy(p => p.UsbConnected == false).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).First();
+        var others = pool.Where(p => p != main).ToList();
+
+        context.Log($"Etiquetadoras ajustadas: {string.Join(", ", pool.Select(p => p.Name))} (o TSPrint fica com '{main.Name}').");
+        SetTargets(context, main, others);
+        return ProcedureResult.Ok(
+            $"{pool.Count} etiquetadoras {(responding.Count > 1 ? "responderam" : "possíveis, nenhuma respondeu")}: " +
+            $"{string.Join(", ", pool.Select(p => p.Name))}. Todas serão ajustadas.");
+    }
+
+    private static void SetTargets(ProcedureContext context, InstalledPrinter main, IReadOnlyList<InstalledPrinter> others)
+    {
+        context.State.SetText(LabelState.PrinterName, main.Name);
+        context.State.SetText(LabelState.Language, ZebraModel.LanguageOf(main.DriverName)!.Value.ToString());
+        context.State.SetText(LabelState.OtherPrinters,
+            string.Join("\n", others.Select(p => $"{p.Name}\t{ZebraModel.LanguageOf(p.DriverName)}")));
+    }
+
+    private static string LanguageText(InstalledPrinter printer) =>
+        ZebraModel.LanguageOf(printer.DriverName)!.Value.ToString().ToUpperInvariant();
+
+    /// <summary>As que entregaram o comando de teste (fila vazia depois de enviar).</summary>
+    private async Task<List<InstalledPrinter>> ProbeAsync(
+        ProcedureContext context, IReadOnlyList<InstalledPrinter> candidates, CancellationToken cancellationToken)
+    {
+        var sent = new List<InstalledPrinter>();
+        foreach (var printer in candidates)
+        {
+            try
+            {
+                platform.Raw.Send(printer.Name, "WP Support Tools - teste de conexão",
+                    ZebraModel.ProbeCommand(ZebraModel.LanguageOf(printer.DriverName)!.Value));
+                sent.Add(printer);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                context.Log($"'{printer.Name}': não aceitou o comando de teste ({ex.Message}).");
+            }
+        }
+
+        var deadline = DateTime.UtcNow + ProbeWait;
+        var responding = new List<InstalledPrinter>();
+        while (true)
+        {
+            IReadOnlyList<PrintJobInfo> jobs;
+            try
+            {
+                jobs = platform.PrintQueue.ReadJobs();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                context.Log($"Não foi possível ler as filas para ver qual etiquetadora respondeu ({ex.Message}).");
+                return [];
+            }
+
+            responding = sent.Where(p => !jobs.Any(j => string.Equals(j.PrinterName, p.Name, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (responding.Count == sent.Count || DateTime.UtcNow >= deadline)
+                break;
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+
+        foreach (var printer in sent)
+            context.Log($"'{printer.Name}': {(responding.Contains(printer) ? "respondeu" : "não respondeu (documento parado na fila)")}.");
+        return responding;
     }
 
     /// <summary>

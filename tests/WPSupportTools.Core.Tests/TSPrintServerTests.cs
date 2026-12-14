@@ -104,6 +104,47 @@ public sealed class TSPrintServerTests : IDisposable
     }
 
     [Fact]
+    public async Task New_unilab_without_license_does_not_fail_a_pc_that_uses_the_old_tsprint()
+    {
+        // Caso real (Alvorada): o UniLab novo foi instalado mas não configurado; a unidade usa o TSPrint antigo.
+        _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
+        _fake.Unilab.CloudConfig = null;
+        _fake.TSPrintGeneralConfig = Broken;
+        _fake.UnilabUser = User;
+
+        var result = await RunStepAsync();
+
+        Assert.True(result.IsSuccessful, result.Message);
+        Assert.Contains("sem licença", result.Message);
+        Assert.Equal(Configured, _fake.TSPrintGeneralConfig);
+    }
+
+    [Fact]
+    public async Task New_unilab_without_license_and_no_old_tsprint_still_fails()
+    {
+        _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
+        _fake.Unilab.CloudConfig = null;
+        _fake.TSPrintGeneralConfig = null;
+
+        var result = await RunStepAsync();
+
+        Assert.Equal(ProcedureOutcome.Failure, result.Outcome);
+        Assert.Contains("Instalar o UniLab", result.Message);
+    }
+
+    [Fact]
+    public async Task Old_tsprint_is_reopened_already_running()
+    {
+        _fake.TSPrintGeneralConfig = Broken;
+        _fake.UnilabUser = User;
+
+        await RunStepAsync();
+
+        Assert.Equal([PrintingConstants.TSPrintExecutablePath!], _fake.Processes.Started);
+        Assert.Equal(["A"], _fake.Processes.StartArguments);   // sem o "A" ele abre "Parado"
+    }
+
+    [Fact]
     public async Task Pc_with_only_the_new_unilab_does_not_look_for_the_old_tsprint()
     {
         _fake.Processes.ExistingFiles.Add(Modules.Unilab.UnilabCloud.Executable);
