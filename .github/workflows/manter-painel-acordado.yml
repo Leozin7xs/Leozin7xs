@@ -1,0 +1,29 @@
+# Mantém o banco do painel (Supabase, plano gratuito) acordado. O Supabase pausa o projeto depois
+# de uns dias sem uso, e aí o painel trava. Uma consulta por dia basta para ele contar como ativo.
+# Se o projeto já estiver pausado, esta rotina falha e o GitHub manda um e-mail: é o aviso para
+# entrar no Supabase e clicar em "Restore project".
+# A chave abaixo é a pública (a mesma que vai dentro do .exe): só deixa gravar registros de uso.
+name: Manter o painel acordado
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # todo dia, 08:17 em Brasília
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar o banco
+        env:
+          URL: https://uuupigoupfilyonkpung.supabase.co/rest/v1/usos?select=id&limit=1
+          KEY: sb_publishable_ssPgPPV_d8PaDkerNRmYpw_c32sh9qP
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL" || echo 000)
+          echo "Resposta do banco: $code"
+          if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
+            echo "::error::O banco do painel não respondeu ($code). Provavelmente o Supabase pausou o projeto: entre em supabase.com/dashboard e clique em Restore project."
+            exit 1
+          fi
