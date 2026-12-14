@@ -21,9 +21,9 @@ jobs:
           URL: https://uuupigoupfilyonkpung.supabase.co/rest/v1/usos?select=id&limit=1
           KEY: sb_publishable_ssPgPPV_d8PaDkerNRmYpw_c32sh9qP
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL" || echo 000)
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL" || true)
           echo "Resposta do banco: $code"
-          if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
+          if ! [ "$code" -ge 200 ] 2>/dev/null || [ "$code" -ge 500 ]; then
             echo "::error::O banco do painel não respondeu ($code). Provavelmente o Supabase pausou o projeto: entre em supabase.com/dashboard e clique em Restore project."
             exit 1
           fi
