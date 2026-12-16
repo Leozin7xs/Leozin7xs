@@ -24,8 +24,10 @@ public enum PrintJobStatus : uint
 /// <summary>
 /// Somente o necessário. Nome do documento e do usuário NÃO são lidos.
 /// <paramref name="JobId"/> é o número do documento na fila (o mesmo dos arquivos FPnnnnn.SHD/.SPL da pasta da fila).
+/// <paramref name="PagesPrinted"/> é quantas páginas já saíram (null se o Windows não disser).
 /// </summary>
-public sealed record PrintJobInfo(string PrinterName, PrintJobStatus Status, DateTime? SubmittedAt, uint? JobId = null);
+public sealed record PrintJobInfo(
+    string PrinterName, PrintJobStatus Status, DateTime? SubmittedAt, uint? JobId = null, uint? PagesPrinted = null);
 
 /// <summary>Fila de impressão do Windows, sempre através do próprio serviço de impressão.</summary>
 public interface IPrintQueue

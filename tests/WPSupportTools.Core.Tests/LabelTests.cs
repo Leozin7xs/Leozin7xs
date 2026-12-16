@@ -34,6 +34,9 @@ public sealed class LabelTests : IDisposable
     [InlineData("ZDesigner ZD230-203dpi ZPL", ZebraLanguage.Zpl)]
     [InlineData("ZDesigner ZD220-203dpi ZPL", ZebraLanguage.Zpl)]
     [InlineData("ZDesigner GC420t", ZebraLanguage.Zpl)]
+    [InlineData("ZDesigner TLP 2844-Z", ZebraLanguage.Zpl)]
+    [InlineData("ZDesigner LP 2844", ZebraLanguage.Epl)]
+    [InlineData("ZDesigner LP 2824 Plus (ZPL)", ZebraLanguage.Zpl)]
     public void Recognizes_driver_language(string driver, ZebraLanguage expected) =>
         Assert.Equal(expected, ZebraModel.LanguageOf(driver));
 
@@ -747,7 +750,7 @@ public sealed class LabelTests : IDisposable
         var factory = TlpDevMode("tlp2844-padrao-de-fabrica.devmode");
         Assert.True(ZebraGraphics.IsKnownLayout(factory));
         Assert.False(ZebraGraphics.IsStandard(factory));
-        Assert.Equal("darkness 7, dithering Smooth, sem rotação 180°", ZebraGraphics.Describe(factory));
+        Assert.Equal("darkness 7, dithering Smooth, térmico direto, sem rotação 180°", ZebraGraphics.Describe(factory));
 
         var fixedMode = ZebraGraphics.WithStandard(factory);
 
@@ -768,18 +771,88 @@ public sealed class LabelTests : IDisposable
 
         Assert.True(ZebraGraphics.IsStandard(adjusted));
         Assert.Equal(adjusted, ZebraGraphics.WithStandard(adjusted));
-        Assert.Equal("darkness 13, dithering None, rotação 180°", ZebraGraphics.Describe(adjusted));
+        Assert.Equal("darkness 13, dithering None, térmico direto, rotação 180°", ZebraGraphics.Describe(adjusted));
     }
 
     [Fact]
     public void Crc_matches_the_ccitt_reference_value() =>
         Assert.Equal(0x31C3, ZebraGraphics.Crc16Ccitt("123456789"u8));   // CRC-16/XMODEM
 
+    /// <summary>Lidos dos drivers reais e conferidos na tela deles: todo modelo de Zebra vai para None e térmico direto.</summary>
+    [Theory]
+    [InlineData("gc420t-epl-padrao-de-fabrica.devmode", 13, 0, 1, 101)]
+    [InlineData("gc420t-zpl-padrao-de-fabrica.devmode", 26, 1, 0, 4)]
+    [InlineData("zd220-epl-padrao-de-fabrica.devmode", 13, 0, 1, 100)]
+    [InlineData("zd230-epl-padrao-de-fabrica.devmode", 13, 0, 1, 150)]
+    [InlineData("tlp2844-padrao-de-fabrica.devmode", 13, 0, 1, 83)]
+    public void Every_classic_zebra_driver_goes_to_the_wp_standard(string file, int darkness, int media, int rotate, int speed)
+    {
+        var factory = TlpDevMode(file);
+        Assert.True(ZebraGraphics.IsKnownLayout(factory));
+        Assert.False(ZebraGraphics.IsStandard(factory));
+        Assert.False(ZebraGraphics.IsGraphicsNone(factory));
+
+        var fixedMode = ZebraGraphics.WithStandard(factory);
+
+        Assert.True(ZebraGraphics.IsStandard(fixedMode));
+        Assert.Equal(3u, BitConverter.ToUInt32(fixedMode, 1488));
+        Assert.Equal((uint)darkness, BitConverter.ToUInt32(fixedMode, 1252));
+        Assert.Equal((uint)media, BitConverter.ToUInt32(fixedMode, 1364));
+        Assert.Equal((uint)speed, BitConverter.ToUInt32(fixedMode, 1256));
+        Assert.Equal(rotate, fixedMode[230]);
+    }
+
     [Fact]
-    public void Other_model_with_the_same_driver_family_is_not_touched()
+    public void New_zd230_zpl_driver_is_known_too()
+    {
+        var factory = TlpDevMode("zd230-zpl-padrao-de-fabrica.devmode");
+        Assert.True(ZebraGraphics.IsKnownLayout(factory));
+        Assert.True(ZebraGraphics.IsStandard(ZebraGraphics.WithStandard(factory)));
+    }
+
+    [Fact]
+    public void Keeper_puts_every_zebra_in_none_and_touches_only_the_graphics()
+    {
+        _fake.Printers.Add(Printer("Zebra A", Gc420));
+        _fake.Printers.Add(Printer("Zebra B", Zd230));
+        _fake.Printers.Add(Printer("Laser", "HP LaserJet P1005"));
+        _fake.Preferences.DevModes["Zebra A"] = TlpDevMode("gc420t-epl-padrao-de-fabrica.devmode");
+        _fake.Preferences.DevModes["Zebra B"] = TlpDevMode("zd230-zpl-padrao-de-fabrica.devmode");
+        var platform = _fake.Build();
+
+        var changed = ZebraGraphicsKeeper.Apply(platform.Printers, platform.Preferences, new NullLog());
+
+        Assert.Equal(["Zebra A", "Zebra B"], changed);
+        var a = _fake.Preferences.DevModes["Zebra A"];
+        Assert.Equal(3u, BitConverter.ToUInt32(a, 1488));
+        Assert.Equal(7u, BitConverter.ToUInt32(a, 1252));   // escuridão fica como estava
+        Assert.Equal(762, new DevMode(a).PaperWidth);       // tamanho também
+        Assert.Equal(5u, BitConverter.ToUInt32(_fake.Preferences.DevModes["Zebra B"], 1888));
+        Assert.Empty(ZebraGraphicsKeeper.Apply(platform.Printers, platform.Preferences, new NullLog()));   // nada a fazer de novo
+    }
+
+    private sealed class NullLog : WPSupportTools.Core.Logging.IAppLog
+    {
+        public string LogDirectory => "";
+        public void Write(WPSupportTools.Core.Logging.LogLevel level, string message) { }
+    }
+
+    [Fact]
+    public async Task Unknown_driver_is_reported_instead_of_saying_the_graphics_are_fine()
+    {
+        _fake.Printers.Add(Printer(Zd230, Zd230));
+        _fake.Preferences.DevModes[Zd230] = FakePreferences.NewDevMode(Zd230, 508, 254);
+
+        var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
+
+        Assert.Contains(report.Results, r => r.Message?.Contains("Gráficos não conferidos") == true);
+    }
+
+    [Fact]
+    public void Other_maker_with_the_same_driver_family_is_not_touched()
     {
         var other = TlpDevMode("tlp2844-padrao-de-fabrica.devmode");
-        System.Text.Encoding.ASCII.GetBytes("ZDesigner LP 2824\0\0").CopyTo(other, 1700);
+        System.Text.Encoding.ASCII.GetBytes("Outra marca 2824\0\0\0").CopyTo(other, 1700);
 
         Assert.False(ZebraGraphics.IsKnownLayout(other));
         Assert.Equal(other, ZebraGraphics.WithStandard(other));
@@ -796,7 +869,7 @@ public sealed class LabelTests : IDisposable
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         var saved = _fake.Preferences.DevModes[Tlp2844];
         Assert.True(CheckLabelSizeProcedure.IsStandard(saved));
-        Assert.Contains("darkness 13, dithering None, rotação 180°", report.Results[4].Message);
+        Assert.Contains("darkness 13, dithering None, térmico direto, rotação 180°", report.Results[4].Message);
     }
 
     [Fact]

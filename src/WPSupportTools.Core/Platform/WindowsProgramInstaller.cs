@@ -1,0 +1,276 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
+using WPSupportTools.Core.Modules.Technician;
+
+namespace WPSupportTools.Core.Platform;
+
+/// <summary>
+/// Instala pelo winget (confere o SHA-256 de cada instalador) e o RustDesk, que não está no winget, pelo site oficial
+/// no GitHub (SHA-256 informado pelo GitHub e assinatura digital válida). Precisa de administrador.
+/// </summary>
+public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgramInstaller
+{
+    private static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(20);
+    private const string RustDeskLatest = "https://api.github.com/repos/rustdesk/rustdesk/releases/latest";
+    private const long MaxRustDeskSize = 200L * 1024 * 1024;
+
+    // Códigos do winget (github.com/microsoft/winget-cli, returnCodes.md).
+    private const int WingetAlreadyInstalled = unchecked((int)0x8A150061);
+    private const int WingetNoUpgrade = unchecked((int)0x8A15002B);
+    private const int WingetRebootToFinish = unchecked((int)0x8A15010A);
+
+    public Task<IReadOnlyList<string>> InstalledNamesAsync(CancellationToken cancellationToken) => Task.Run(() =>
+    {
+        var names = new List<string>();
+        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+        {
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+            using var list = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+            foreach (var keyName in list?.GetSubKeyNames() ?? [])
+            {
+                using var key = list!.OpenSubKey(keyName);
+                if (key?.GetValue("DisplayName") is string name && !string.IsNullOrWhiteSpace(name))
+                    names.Add(name.Trim());
+            }
+        }
+        return (IReadOnlyList<string>)names;
+    }, cancellationToken);
+
+    public Task<string?> InstallAsync(SetupProgram program, CancellationToken cancellationToken) => program.Source switch
+    {
+        ProgramSource.RustDeskRelease => InstallRustDeskAsync(cancellationToken),
+        _ => InstallWithWingetAsync(program.Id, cancellationToken),
+    };
+
+    // ---- winget ----
+
+    private static async Task<string?> InstallWithWingetAsync(string id, CancellationToken cancellationToken)
+    {
+        var winget = await FindWingetAsync(cancellationToken)
+            ?? throw new InvalidOperationException("este Windows não tem o winget. Atualize o \"Instalador de Aplicativo\" na Microsoft Store e tente de novo");
+        var (exit, output) = await RunAsync(winget,
+            ["install", "--id", id, "--exact", "--source", "winget", "--scope", "machine", "--silent",
+             "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"],
+            InstallTimeout, cancellationToken);
+        return exit switch
+        {
+            0 or WingetAlreadyInstalled or WingetNoUpgrade => null,
+            WingetRebootToFinish => "Reinicie o PC para terminar.",
+            _ => throw new InvalidOperationException($"{LastLine(output)} (winget, código 0x{exit:X8})"),
+        };
+    }
+
+    /// <summary>
+    /// O winget.exe da pasta protegida do Windows (Program Files\WindowsApps). O atalho de %LOCALAPPDATA% não serve: o
+    /// usuário comum pode trocar aquele arquivo e esta janela, que é de administrador, executaria o que estivesse lá.
+    /// </summary>
+    internal static async Task<string?> FindWingetAsync(CancellationToken cancellationToken)
+    {
+        var (_, output) = await RunAsync(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            ["-NoProfile", "-NonInteractive", "-Command",
+             "$p = try { Get-AppxPackage -AllUsers -Name Microsoft.DesktopAppInstaller -ErrorAction Stop } catch { Get-AppxPackage -Name Microsoft.DesktopAppInstaller }; $p | Sort-Object { [version]$_.Version } -Descending | Select-Object -First 1 -ExpandProperty InstallLocation"],
+            TimeSpan.FromMinutes(1), cancellationToken);
+        var folder = output.Trim();
+        var protectedRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps") + Path.DirectorySeparatorChar;
+        if (!folder.StartsWith(protectedRoot, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var winget = Path.Combine(folder, "winget.exe");
+        return File.Exists(winget) ? winget : null;
+    }
+
+    // ---- RustDesk ----
+
+    private async Task<string?> InstallRustDeskAsync(CancellationToken cancellationToken)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("WPSupportTools");
+        var release = ReadRustDeskRelease(await http.GetStringAsync(RustDeskLatest, cancellationToken))
+            ?? throw new InvalidOperationException("o site do RustDesk não informou o instalador desta vez");
+
+        // Pasta nova que só administradores podem alterar: ninguém troca o arquivo entre conferir e executar.
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", "wpst-" + Guid.NewGuid().ToString("N"));
+        ProtectedFolder.Create(folder);
+        try
+        {
+            var bytes = await http.GetByteArrayAsync(release.Url, cancellationToken);
+            if (bytes.LongLength != release.Size || !Convert.ToHexString(SHA256.HashData(bytes)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("o instalador baixado não confere com o publicado pelo RustDesk");
+            var file = Path.Combine(folder, "rustdesk.msi");
+            await File.WriteAllBytesAsync(file, bytes, cancellationToken);
+            if (!Authenticode.IsTrusted(file))
+                throw new InvalidOperationException("o instalador do RustDesk está sem assinatura digital válida");
+
+            var (exit, _) = await RunAsync(Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
+                ["/i", file, "/qn", "/norestart"], InstallTimeout, cancellationToken);
+            if (exit is not (0 or 3010 or 1641))
+                throw new InvalidOperationException($"o instalador terminou com o código {exit}");
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* sobra temporária */ }
+        }
+
+        if (rustDesk is null)
+            return "Falta configurar o servidor: esta versão do app saiu sem os dados dele.";
+        return await ConfigureRustDeskAsync(rustDesk, cancellationToken) ? "Servidor da WP configurado." : "Não deu para confirmar o servidor: confira em Configurações → Rede.";
+    }
+
+    private static async Task<bool> ConfigureRustDeskAsync(RustDeskServer server, CancellationToken cancellationToken)
+    {
+        var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RustDesk", "rustdesk.exe");
+        if (!File.Exists(exe))
+            return false;
+
+        // O RustDesk só aceita a configuração com o serviço dele no ar, o que leva alguns segundos após instalar.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken);
+            await RunAsync(exe, ["--config", server.ToConfigText()], TimeSpan.FromSeconds(30), cancellationToken);
+            var (_, host) = await RunAsync(exe, ["--option", "custom-rendezvous-server"], TimeSpan.FromSeconds(30), cancellationToken);
+            if (host.Contains(server.Host, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    internal sealed record RustDeskRelease(string Url, string Sha256, long Size);
+
+    /// <summary>Instalador x64 (.msi) na resposta do GitHub. Null se faltar o arquivo, o SHA-256 ou vier de outro endereço.</summary>
+    internal static RustDeskRelease? ReadRustDeskRelease(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        foreach (var asset in document.RootElement.GetProperty("assets").EnumerateArray())
+        {
+            var name = asset.GetProperty("name").GetString() ?? "";
+            if (!name.StartsWith("rustdesk-", StringComparison.Ordinal) || !name.EndsWith("-x86_64.msi", StringComparison.Ordinal))
+                continue;
+            var url = asset.GetProperty("browser_download_url").GetString() ?? "";
+            var digest = asset.TryGetProperty("digest", out var d) ? d.GetString() ?? "" : "";
+            var size = asset.GetProperty("size").GetInt64();
+            if (url.StartsWith("https://github.com/rustdesk/rustdesk/releases/download/", StringComparison.Ordinal) &&
+                digest.StartsWith("sha256:", StringComparison.Ordinal) && digest.Length == 71 && size is > 0 and <= MaxRustDeskSize)
+                return new RustDeskRelease(url, digest[7..], size);
+        }
+        return null;
+    }
+
+    // ---- Execução ----
+
+    private static string LastLine(string output) =>
+        output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 3 && l.Any(char.IsLetter)) ?? "a instalação falhou";
+
+    private static async Task<(int Exit, string Output)> RunAsync(
+        string file, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo(file)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            WorkingDirectory = Environment.SystemDirectory,
+        };
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("o instalador não abriu");
+        var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(timeout);
+        try
+        {
+            await process.WaitForExitAsync(limit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { /* já tinha saído */ }
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new TimeoutException($"passou de {timeout.TotalMinutes:0} minuto(s) sem terminar");
+        }
+
+        // Um filho que continue aberto (ex.: o programa instalado) segura a saída: não espera por ele.
+        await Task.WhenAny(output, Task.Delay(TimeSpan.FromSeconds(3), CancellationToken.None));
+        return (process.ExitCode, output.IsCompletedSuccessfully ? output.Result : "");
+    }
+}
+
+/// <summary>Pasta que só administradores e o sistema podem ler ou alterar.</summary>
+internal static class ProtectedFolder
+{
+    public static void Create(string path)
+    {
+        var security = new System.Security.AccessControl.DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        foreach (var who in new[] { System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, System.Security.Principal.WellKnownSidType.LocalSystemSid })
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                new System.Security.Principal.SecurityIdentifier(who, null), System.Security.AccessControl.FileSystemRights.FullControl,
+                System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Allow));
+        System.IO.FileSystemAclExtensions.Create(new DirectoryInfo(path), security);
+    }
+}
+
+/// <summary>Assinatura digital conferida pelo próprio Windows (WinVerifyTrust), sem janela.</summary>
+internal static class Authenticode
+{
+    private static readonly Guid GenericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+
+    public static bool IsTrusted(string path)
+    {
+        var file = new FileInfoNative { Size = (uint)Marshal.SizeOf<FileInfoNative>(), Path = path };
+        var filePointer = Marshal.AllocHGlobal(Marshal.SizeOf<FileInfoNative>());
+        try
+        {
+            Marshal.StructureToPtr(file, filePointer, false);
+            var data = new TrustData
+            {
+                Size = (uint)Marshal.SizeOf<TrustData>(),
+                UiChoice = 2,        // WTD_UI_NONE
+                UnionChoice = 1,     // WTD_CHOICE_FILE
+                File = filePointer,
+                StateAction = 0,     // WTD_STATEACTION_IGNORE
+            };
+            return WinVerifyTrust(new IntPtr(-1), GenericVerifyV2, ref data) == 0;
+        }
+        finally
+        {
+            Marshal.DestroyStructure<FileInfoNative>(filePointer);
+            Marshal.FreeHGlobal(filePointer);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct FileInfoNative
+    {
+        public uint Size;
+        [MarshalAs(UnmanagedType.LPWStr)] public string Path;
+        public IntPtr Handle;
+        public IntPtr KnownSubject;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TrustData
+    {
+        public uint Size;
+        public IntPtr PolicyCallback, SipClient;
+        public uint UiChoice, RevocationChecks, UnionChoice;
+        public IntPtr File;
+        public uint StateAction;
+        public IntPtr StateData, UrlReference;
+        public uint ProviderFlags, UiContext;
+        public IntPtr SignatureSettings;
+    }
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern int WinVerifyTrust(IntPtr window, [MarshalAs(UnmanagedType.LPStruct)] Guid action, ref TrustData data);
+}

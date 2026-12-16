@@ -7,6 +7,7 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
 {
     private const ushort StatusOffline = 7;
     private const ushort ErrorOffline = 9;
+    private const ushort StatusPaused = 8;
 
     /// <summary>Win32_Printer.DetectedErrorState. Avisos (pouco papel, pouco toner) não contam.</summary>
     internal static string? ProblemOf(ushort detectedErrorState) => detectedErrorState switch
@@ -74,7 +75,8 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
                     !remote && usbPorts.TryGetValue(port, out var linked) ? linked : null,
                     item["Network"] is true ? item["ServerName"] as string : null,
                     item["Network"] is true ? item["ShareName"] as string : null,
-                    !remote && portAddresses.TryGetValue(port, out var address) ? address : null));
+                    !remote && portAddresses.TryGetValue(port, out var address) ? address : null,
+                    item["ExtendedPrinterStatus"] is ushort x && x == StatusPaused));
             }
         }
 

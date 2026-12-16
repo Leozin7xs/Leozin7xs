@@ -1,0 +1,182 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using WPSupportTools.Core.Logging;
+using WPSupportTools.Core.Modules.Technician;
+using WPSupportTools.Core.Platform;
+
+namespace WPSupportTools.Core.Tests;
+
+public sealed class TechnicianSetupTests
+{
+    private static string Encode(string password, int iterations = 100_000)
+    {
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
+        return $"{iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
+    }
+
+    // ---- Senha ----
+
+    [Fact]
+    public void Right_password_enters_and_wrong_one_does_not()
+    {
+        var password = TechnicianPassword.Parse(Encode("café com Leite 1"))!;
+        Assert.False(password.Check("cafe com Leite 1"));
+        Assert.False(password.Check(""));
+        Assert.Equal(2, password.FailedAttempts);
+        Assert.True(password.Check("café com Leite 1"));
+        Assert.Equal(0, password.FailedAttempts);
+    }
+
+    [Fact]
+    public void After_five_errors_even_the_right_password_is_refused()
+    {
+        var password = TechnicianPassword.Parse(Encode("senha certa 123"))!;
+        for (var i = 0; i < TechnicianPassword.MaxAttempts; i++)
+            Assert.False(password.Check("errada"));
+        Assert.True(password.IsLocked);
+        Assert.False(password.Check("senha certa 123"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("senha-em-texto-puro")]
+    [InlineData("1000.AAAAAAAAAAAAAAAAAAAAAA==.AAAA")]
+    [InlineData("600000.###.###")]
+    public void Missing_or_damaged_password_never_leaves_the_area_open(string? encoded) =>
+        Assert.Null(TechnicianPassword.Parse(encoded));
+
+    [Fact]
+    public void Local_build_has_no_password() =>
+        Assert.Null(TechnicianPassword.FromBuild(typeof(TechnicianPassword).Assembly));
+
+    // ---- RustDesk ----
+
+    [Fact]
+    public void RustDesk_server_becomes_the_text_rustdesk_imports()
+    {
+        var json = """{"host":"rd.exemplo.test","relay":"rd.exemplo.test","api":"","key":"CHAVE+/="}""";
+        var server = RustDeskServer.Parse(Convert.ToBase64String(Encoding.UTF8.GetBytes(json)))!;
+
+        // Mesmo caminho do RustDesk ao importar: inverte, base64 de URL, JSON.
+        var text = server.ToConfigText().ToCharArray();
+        Array.Reverse(text);
+        var base64 = new string(text).Replace('-', '+').Replace('_', '/');
+        var read = JsonDocument.Parse(Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='))).RootElement;
+
+        Assert.Equal("rd.exemplo.test", read.GetProperty("host").GetString());
+        Assert.Equal("CHAVE+/=", read.GetProperty("key").GetString());
+        Assert.DoesNotContain("=", server.ToConfigText());
+        Assert.Equal(0, server.ToClipboardText().Length % 4);
+        Assert.EndsWith(server.ToConfigText(), server.ToClipboardText());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("não é base64")]
+    [InlineData("e30=")]
+    public void Damaged_rustdesk_server_is_ignored(string? encoded) => Assert.Null(RustDeskServer.Parse(encoded));
+
+    private static string Release(string url, string digest, string name = "rustdesk-1.5.5-x86_64.msi") => JsonSerializer.Serialize(new
+    {
+        assets = new object[]
+        {
+            new { name = "rustdesk-1.5.5-x86_64.exe", browser_download_url = "https://x", digest = "sha256:0", size = 1 },
+            new { name, browser_download_url = url, digest, size = 1000 },
+        },
+    });
+
+    [Fact]
+    public void RustDesk_installer_needs_the_official_address_and_the_sha256()
+    {
+        var sha = new string('a', 64);
+        const string url = "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.msi";
+        Assert.Equal(sha, WindowsProgramInstaller.ReadRustDeskRelease(Release(url, "sha256:" + sha))!.Sha256);
+        Assert.Null(WindowsProgramInstaller.ReadRustDeskRelease(Release("https://outro.test/rustdesk.msi", "sha256:" + sha)));
+        Assert.Null(WindowsProgramInstaller.ReadRustDeskRelease(Release(url, "")));
+        Assert.Null(WindowsProgramInstaller.ReadRustDeskRelease(Release(url, "sha256:" + sha, "rustdesk-1.5.5-aarch64.msi")));
+    }
+
+    // ---- Instalar ----
+
+    private static SetupProgram Program(string id) => SetupCatalog.Programs.Single(p => p.Id == id);
+
+    [Fact]
+    public async Task List_shows_what_the_pc_already_has()
+    {
+        var setup = new ProgramSetup(new FakeInstaller { Names = { "WinRAR 7.10 (64-bit)", "Rustdesk Custom", "Google Chrome" } }, new NullLog());
+
+        var list = await setup.ReadAsync(CancellationToken.None);
+
+        Assert.Equal("WinRAR 7.10 (64-bit)", list.Single(p => p.Program.Name == "WinRAR").InstalledAs);
+        Assert.NotNull(list.Single(p => p.Program.Name == "Google Chrome").InstalledAs);
+        // "Rustdesk Custom" é o suporte do UniLab, não o RustDesk da WP.
+        Assert.Null(list.Single(p => p.Program.Id == SetupCatalog.RustDeskId).InstalledAs);
+    }
+
+    [Fact]
+    public async Task Installs_and_checks_that_it_is_really_there()
+    {
+        var installer = new FakeInstaller();
+        var setup = new ProgramSetup(installer, new NullLog());
+
+        Assert.Equal(SetupOutcome.Installed, (await setup.InstallAsync(Program("AnyDesk.AnyDesk"), CancellationToken.None)).Outcome);
+        Assert.Equal(SetupOutcome.AlreadyInstalled, (await setup.InstallAsync(Program("AnyDesk.AnyDesk"), CancellationToken.None)).Outcome);
+        Assert.Equal(["AnyDesk.AnyDesk"], installer.Installed);
+    }
+
+    [Fact]
+    public async Task Installer_that_ends_without_installing_is_a_failure()
+    {
+        var setup = new ProgramSetup(new FakeInstaller { Silent = true }, new NullLog());
+        var result = await setup.InstallAsync(Program("RARLab.WinRAR"), CancellationToken.None);
+        Assert.Equal(SetupOutcome.Failed, result.Outcome);
+    }
+
+    [Fact]
+    public async Task Error_becomes_a_reason_and_the_note_is_shown()
+    {
+        var failed = await new ProgramSetup(new FakeInstaller { Error = "sem internet" }, new NullLog())
+            .InstallAsync(Program("RARLab.WinRAR"), CancellationToken.None);
+        Assert.Contains("sem internet", failed.Message);
+
+        var noted = await new ProgramSetup(new FakeInstaller { Note = "Servidor da WP configurado." }, new NullLog())
+            .InstallAsync(Program(SetupCatalog.RustDeskId), CancellationToken.None);
+        Assert.Equal("Instalado. Servidor da WP configurado.", noted.Message);
+    }
+
+    [Fact]
+    public async Task Only_programs_of_the_list_can_be_installed() =>
+        await Assert.ThrowsAsync<ArgumentException>(() => new ProgramSetup(new FakeInstaller(), new NullLog())
+            .InstallAsync(new SetupProgram("Outro.Programa", "Outro", "", ["Outro"]), CancellationToken.None));
+
+    private sealed class FakeInstaller : IProgramInstaller
+    {
+        public List<string> Names { get; } = [];
+        public List<string> Installed { get; } = [];
+        public bool Silent { get; init; }
+        public string? Error { get; init; }
+        public string? Note { get; init; }
+
+        public Task<IReadOnlyList<string>> InstalledNamesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>(Names.ToList());
+
+        public Task<string?> InstallAsync(SetupProgram program, CancellationToken cancellationToken)
+        {
+            if (Error is not null)
+                throw new InvalidOperationException(Error);
+            Installed.Add(program.Id);
+            if (!Silent)
+                Names.Add(program.InstalledNames[0]);
+            return Task.FromResult(Note);
+        }
+    }
+
+    private sealed class NullLog : IAppLog
+    {
+        public string LogDirectory => "";
+        public void Write(LogLevel level, string message) { }
+    }
+}

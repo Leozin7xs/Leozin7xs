@@ -14,7 +14,7 @@ internal sealed class WmiPrintQueue : IPrintQueue
     {
         using var searcher = new ManagementObjectSearcher(
             new ManagementScope(@"root\cimv2"),
-            new ObjectQuery("SELECT Name, JobId, StatusMask, TimeSubmitted FROM Win32_PrintJob"),
+            new ObjectQuery("SELECT Name, JobId, StatusMask, TimeSubmitted, PagesPrinted FROM Win32_PrintJob"),
             new System.Management.EnumerationOptions { Timeout = QueryTimeout, ReturnImmediately = true, Rewindable = false });
         using var collection = searcher.Get();
 
@@ -38,7 +38,7 @@ internal sealed class WmiPrintQueue : IPrintQueue
                     : comma > 0 && uint.TryParse(name[(comma + 1)..].Trim(), out var parsed) ? parsed
                     : null;
 
-                jobs.Add(new PrintJobInfo(printer, status, submitted, jobId));
+                jobs.Add(new PrintJobInfo(printer, status, submitted, jobId, item["PagesPrinted"] as uint?));
             }
         }
 

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,6 +15,17 @@ public partial class TechnicianWindow : Window
         InitializeComponent();
         DataContext = _viewModel = viewModel;
         Closed += (_, _) => viewModel.Stop();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        // Fechar no meio deixaria o programa instalado pela metade (ex.: RustDesk sem o servidor).
+        if (_viewModel.Setup.IsInstalling)
+        {
+            e.Cancel = true;
+            MessageBox.Show(this, "Aguarde terminar a instalação do programa atual.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        base.OnClosing(e);
     }
 
     private void OnRowActivated(object sender, MouseButtonEventArgs e) => Activate((sender as ListBoxItem)?.DataContext);

@@ -8,6 +8,8 @@ using WPSupportTools.App.ViewModels;
 using WPSupportTools.Core;
 using WPSupportTools.Core.Execution;
 using WPSupportTools.Core.Logging;
+using WPSupportTools.Core.Modules.Technician;
+using WPSupportTools.Core.Platform;
 using WPSupportTools.Core.Service;
 using WPSupportTools.Core.Telemetry;
 
@@ -16,6 +18,9 @@ namespace WPSupportTools.App;
 public partial class App : Application
 {
     internal const string TechnicianArgument = "--tecnico";
+
+    /// <summary>Ajustes silenciosos das impressoras do usuário, a cada entrada no Windows.</summary>
+    internal const string PrinterSettingsArgument = "--ajustes-impressoras";
 
     private Mutex? _singleInstance;
     private IAppLog? _log;
@@ -45,6 +50,16 @@ public partial class App : Application
             return;
         }
 
+        // A cada entrada no Windows (registrado pela instalação): sem janela e sem administrador.
+        if (e.Args is [PrinterSettingsArgument])
+        {
+            // Logo após entrar, o Windows ainda está carregando as impressoras.
+            await Task.Delay(TimeSpan.FromSeconds(30));
+            await Task.Run(() => PrinterUserSettings.Apply(PlatformServices.Windows, new FileAppLog()));
+            Shutdown();
+            return;
+        }
+
         // Área do técnico (iniciada pela própria interface, sempre via UAC; nunca pelo serviço).
         if (e.Args is [TechnicianArgument])
         {
@@ -58,6 +73,25 @@ public partial class App : Application
 
             _log = new FileAppLog();
             DispatcherUnhandledException += OnUnhandledException;
+            if (TechnicianPassword.FromBuild() is not { } password)
+            {
+                _log.Write(LogLevel.Warning, "Área do técnico: esta versão saiu sem a senha configurada; não abre.");
+                MessageBox.Show("Esta versão saiu sem a senha da Área do técnico, por isso ela não abre.\n\n" +
+                                "Configure o segredo WPST_SENHA_TECNICO no GitHub e gere a versão de novo.", AppInfo.Name,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                Shutdown(2);
+                return;
+            }
+
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var login = new TechnicianLoginWindow(password, _log);
+            login.ShowDialog();
+            if (!login.IsAllowed)
+            {
+                Shutdown(3);
+                return;
+            }
+
             _log.Write(LogLevel.Info, $"Área do técnico aberta ({AppInfo.Name} v{AppInfo.Version}).");
             var technician = new TechnicianWindow(new TechnicianViewModel(_log));
             technician.Closed += (_, _) => Shutdown();
@@ -85,6 +119,7 @@ public partial class App : Application
         var window = new MainWindow(viewModel);
         window.Closed += (_, _) => Shutdown();
         window.Show();
+        _ = Task.Run(() => PrinterUserSettings.Apply(PlatformServices.Windows, _log));
     }
 
     /// <summary>Fecha esta cópia e abre a instalada em Program Files.</summary>

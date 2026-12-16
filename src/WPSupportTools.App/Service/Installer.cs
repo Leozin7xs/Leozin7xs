@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
+using Microsoft.Win32;
 using WPSupportTools.Core.Logging;
 using WPSupportTools.Core.Service;
 
@@ -14,6 +15,8 @@ namespace WPSupportTools.App.Service;
 internal static class Installer
 {
     private const string ShortcutName = "WP Support Tools.lnk";
+    private const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunValue = "WPSupportTools";
 
     public static bool IsServiceInstalled() => QueryStatus() is not null;
 
@@ -65,7 +68,29 @@ internal static class Installer
 
         CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), ShortcutName), target);
         CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), ShortcutName), target);
+        RegisterPrinterSettingsAtLogon(log);
         log.Write(LogLevel.Info, "Serviço instalado e iniciado; atalhos criados.");
+    }
+
+    /// <summary>
+    /// Ajustes das impressoras a cada entrada no Windows (gráficos das Zebras em None). Chamado também pelo serviço: os
+    /// computadores que se atualizam sozinhos não passam pela instalação de novo.
+    /// </summary>
+    public static void RegisterPrinterSettingsAtLogon(IAppLog log)
+    {
+        var command = $"\"{ServiceConstants.InstalledExecutable}\" {App.PrinterSettingsArgument}";
+        try
+        {
+            using var key = Registry.LocalMachine.CreateSubKey(RunKey);
+            if (key.GetValue(RunValue) as string == command)
+                return;
+            key.SetValue(RunValue, command);
+            log.Write(LogLevel.Info, "Ajustes das impressoras ligados a cada entrada no Windows.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            log.Write(LogLevel.Warning, $"Não foi possível ligar os ajustes das impressoras: {ex.Message}");
+        }
     }
 
     public static void Uninstall(IAppLog log)
@@ -73,6 +98,8 @@ internal static class Installer
         StopService(log);
         if (IsServiceInstalled())
             Sc("delete", ServiceConstants.ServiceName);
+        using (var run = Registry.LocalMachine.OpenSubKey(RunKey, writable: true))
+            run?.DeleteValue(RunValue, throwOnMissingValue: false);
 
         foreach (var shortcut in new[]
                  {

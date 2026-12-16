@@ -62,6 +62,21 @@ segredo do GitHub (`WPST_TSPRINT_TOKEN`) e entra no `.exe` só na compilação d
 > O `.exe` é público: quem o extrair consegue a senha (decisão da WP). Se a senha do servidor mudar,
 > repita o passo 1 com um PC já atualizado e gere a versão de novo.
 
+## 1c. Senha da Área do técnico e servidor do RustDesk (uma vez só)
+
+No computador de quem cuida do app, com o RustDesk já configurado, abra o PowerShell na pasta do projeto e rode:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\configurar-segredos.ps1
+```
+
+Ele pergunta a senha (12 caracteres ou mais; não aparece na tela) e lê o servidor do RustDesk deste computador. Os dois
+vão direto para os segredos do GitHub (`WPST_SENHA_TECNICO` e `WPST_RUSTDESK`). Depois gere a versão de novo: aba
+**Actions** → **Gerar WPSupportTools.exe** → **Run workflow**.
+
+> Para trocar a senha, rode de novo e publique a versão nova: os computadores só mudam ao se atualizarem.
+> Endereço e chave pública do servidor RustDesk ficam dentro do `.exe` público. A senha do técnico, não: só o resumo.
+
 ## 2. Instalar num computador (técnico, uma vez por PC)
 
 1. Baixe o `.exe` de teste aprovado: https://github.com/Leozin7xs/Leozin7xs/releases/latest

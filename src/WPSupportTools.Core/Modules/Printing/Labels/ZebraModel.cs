@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace WPSupportTools.Core.Modules.Printing.Labels;
 
@@ -11,16 +12,18 @@ public enum ZebraLanguage
 /// <summary>Identifica a linguagem da etiquetadora pelo nome do driver e fornece os comandos fixos.</summary>
 public static class ZebraModel
 {
+    private static readonly Regex OldEplModel = new(@"\bT?LP ?28\d\d(?!-Z)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <summary>Null se não for um driver ZDesigner reconhecido.</summary>
     public static ZebraLanguage? LanguageOf(string driverName)
     {
         if (!driverName.Contains("ZDesigner", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        // Ex.: "ZDesigner GC420t (EPL)", "ZDesigner TLP 2844" → EPL.
-        if (driverName.Contains("EPL", StringComparison.OrdinalIgnoreCase) ||
-            driverName.Contains("TLP 2844", StringComparison.OrdinalIgnoreCase) ||
-            driverName.Contains("TLP2844", StringComparison.OrdinalIgnoreCase))
+        // Ex.: "ZDesigner GC420t (EPL)", "ZDesigner TLP 2844", "ZDesigner LP 2844" → EPL. As "2844-Z" são ZPL.
+        if (driverName.Contains("EPL", StringComparison.OrdinalIgnoreCase))
+            return ZebraLanguage.Epl;
+        if (!driverName.Contains("ZPL", StringComparison.OrdinalIgnoreCase) && OldEplModel.IsMatch(driverName))
             return ZebraLanguage.Epl;
 
         // Ex.: "ZDesigner ZD230-203dpi ZPL", "ZDesigner ZD220-203dpi ZPL", "ZDesigner GC420t".

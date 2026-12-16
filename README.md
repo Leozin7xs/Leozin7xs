@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.8.1):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.0):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -304,6 +304,11 @@ concluída". Vermelha conta como falha no painel (com o log); amarela e verde pe
 
 ## Área do técnico (link no rodapé, v0.8.1)
 
+Pede a **senha da Área do técnico** (v0.9.0), depois da permissão de administrador do Windows. No `.exe`, que é
+público, vai só o resumo dela (PBKDF2-SHA256, 600 mil voltas), calculado pela compilação a partir do segredo
+`WPST_SENHA_TECNICO`. Cinco erros travam a janela. Versão sem o segredo: a área não abre. Como configurar:
+`docs/instalacao-e-atualizacao.md`, seção 1c.
+
 Abre outra janela, **sempre com a senha de administrador** (`--tecnico`, via UAC). Nunca passa pelo serviço: ele
 executa sem senha para qualquer usuário do PC, então ferramenta de técnico não pode estar na lista dele.
 
@@ -330,6 +335,35 @@ sem janela (`msiexec /x {código} /qn`), o comando silencioso que o programa inf
 desinstalador (o app espera o técnico terminar). Depois confere se saiu mesmo. Só lê programas de HKLM: os de HKCU são
 do usuário que digitou a senha de administrador, e qualquer usuário pode gravar lá um comando que a janela elevada
 executaria.
+
+**Instalar programas** (v0.9.0, `ProgramSetup`, `WindowsProgramInstaller`): AnyDesk, RustDesk, Chrome, Acrobat Reader,
+WinRAR e Flameshot; os que faltam no PC já vêm marcados. Lista fechada. Instala pelo winget, para o computador todo e
+sem janela, usando o `winget.exe` da pasta protegida do Windows (nunca o atalho do perfil do usuário). O RustDesk não
+está no winget: vem do GitHub oficial, com SHA-256 e assinatura digital conferidos, e recebe o servidor da WP (segredo
+`WPST_RUSTDESK`). A senha fixa do RustDesk **não** vai no app: o técnico digita. Depois de cada um, confere se entrou.
+"Copiar configuração do RustDesk" serve para o PC que já tinha o RustDesk sem o
+servidor: é só colar em Configurações → Rede. "Parar" espera o programa atual terminar. O UniLab tem botão próprio; o Office fica fora (licença).
+
+## Vigia da impressão (serviço, v0.9.0)
+
+O serviço confere a impressão uma vez por minuto (`Modules/Printing/Watch/PrinterWatchdog.cs`) e destrava sozinho:
+
+| O que vê | O que faz |
+|---|---|
+| Serviço de impressão parado em duas conferências seguidas | liga de novo (se não estiver desativado) |
+| Documento com erro há 3 min, ou "imprimindo" sem sair página há 10 min, com a impressora pronta | reinicia o serviço de impressão **sem apagar a fila**; o Windows tenta o mesmo documento de novo |
+| Impressora USB conectada, mas marcada como offline em duas conferências seguidas | volta para online |
+
+Não age com a impressora desligada, sem papel, em pausa ou com o cabo solto, durante uma manutenção, nem enquanto outra
+impressora estiver imprimindo. Cada documento causa no máximo um reinício por dia, e nunca há dois em menos de 15 min.
+**Nunca apaga documento** (pode ser laudo). Tudo vai para o log do serviço, com "Vigia:".
+
+Ao iniciar, o serviço também deixa a comunicação mais estável (`WindowsPrinterStability`): com impressora USB, desliga a
+economia de energia do USB; com impressora compartilhada, o PC não dorme sozinho na tomada.
+
+A cada entrada no Windows (`--ajustes-impressoras`, registrado na chave Run do computador) e ao abrir o app, para o
+usuário: **gráficos de todas as Zebras em None** (`ZebraGraphicsKeeper`, só os gráficos) e a impressora padrão deixa de
+mudar sozinha ("Permitir que o Windows gerencie minha impressora padrão" desligado).
 
 ## Elevação de privilégios (serviço ou UAC)
 

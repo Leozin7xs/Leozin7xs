@@ -97,6 +97,32 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Instalar programas: caixa de marcar, para que serve e a situação -->
+        <DataTemplate x:Key="SetupRowTemplate" DataType="{x:Type t:SetupRow}">
+            <Border Padding="10,9" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <TextBlock x:Name="Result" DockPanel.Dock="Right" Text="{Binding Result}" FontSize="12" MaxWidth="460"
+                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" TextAlignment="Right"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                    <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="{Binding Name}">
+                        <StackPanel Margin="6,0,0,0">
+                            <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource MutedTextBrush}" />
+                        </StackPanel>
+                    </CheckBox>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Failed}" Value="True">
+                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -108,7 +134,7 @@
         <Border Background="{StaticResource AccentBrush}" Padding="24,16">
             <StackPanel>
                 <TextBlock Text="Área do técnico" FontSize="20" FontWeight="SemiBold" Foreground="White" />
-                <TextBlock Text="Mapa do disco (só leitura) e remoção de apps. Nada sai sem você confirmar." FontSize="13"
+                <TextBlock Text="Mapa do disco (só leitura), remover apps e instalar programas. Nada sai sem você confirmar." FontSize="13"
                            Foreground="#D6E4F3" Margin="0,2,0,0" />
             </StackPanel>
         </Border>
@@ -238,6 +264,50 @@
 
                 <TextBlock Grid.Row="3" Text="{Binding ProtectedText}" FontSize="12" Margin="2,8,0,0" TextWrapping="Wrap"
                            Foreground="{StaticResource MutedTextBrush}" />
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="Instalar programas" Padding="14,7" FontSize="13">
+            <Grid Margin="8,16,8,20" DataContext="{Binding Setup}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Command="{Binding InstallCommand}" Padding="16,8"
+                            Margin="0,0,10,0" FontSize="13" Content="Instalar marcados"
+                            Visibility="{Binding HasList, Converter={StaticResource BoolVisibility}}" />
+                    <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding ReadCommand}" Padding="16,8" FontSize="13"
+                            Content="{Binding ReadText}" Visibility="{Binding IsIdle, Converter={StaticResource BoolVisibility}}" />
+                    <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding StopCommand}" Padding="16,8"
+                            FontSize="13" Content="Parar"
+                            Visibility="{Binding IsInstalling, Converter={StaticResource BoolVisibility}}" />
+                    <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" Margin="16,0,0,0"
+                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+
+                <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="4" BorderThickness="0" Margin="0,14,0,0"
+                             Background="{StaticResource BorderBrush}" Foreground="{StaticResource AccentBrush}"
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
+
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="6" Margin="0,14,0,0" VerticalAlignment="Top"
+                        Visibility="{Binding HasList, Converter={StaticResource BoolVisibility}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Programs}" ItemTemplate="{StaticResource SetupRowTemplate}" Focusable="False" Margin="4,0" />
+                    </ScrollViewer>
+                </Border>
+
+                <DockPanel Grid.Row="3" Margin="2,10,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding CopyRustDeskCommand}" Padding="12,6"
+                            Margin="16,0,0,0" FontSize="12" Content="Copiar configuração do RustDesk"
+                            ToolTip="Para o PC que já tem o RustDesk sem o servidor da WP: é só colar nele"
+                            Visibility="{Binding CanCopyRustDesk, Converter={StaticResource BoolVisibility}}" />
+                    <TextBlock FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
+                               Text="Fora desta lista: o UniLab tem botão próprio na tela inicial, e o Office precisa da licença de vocês." />
+                </DockPanel>
             </Grid>
         </TabItem>
         </TabControl>

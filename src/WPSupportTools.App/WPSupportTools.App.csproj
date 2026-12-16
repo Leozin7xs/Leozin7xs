@@ -23,6 +23,17 @@
     <AssemblyMetadata Include="TSPrintToken" Value="$(TSPrintToken)" />
   </ItemGroup>
 
+  <!-- Resumo (PBKDF2) da senha da Área do técnico, calculado pela compilação no GitHub a partir do segredo
+       WPST_SENHA_TECNICO. Sem ele, a área não abre. -->
+  <ItemGroup Condition="'$(TechnicianPasswordHash)' != ''">
+    <AssemblyMetadata Include="TechnicianPasswordHash" Value="$(TechnicianPasswordHash)" />
+  </ItemGroup>
+
+  <!-- Servidor RustDesk da WP (segredo WPST_RUSTDESK). Sem ele, o RustDesk é instalado sem servidor. -->
+  <ItemGroup Condition="'$(RustDeskServer)' != ''">
+    <AssemblyMetadata Include="RustDeskServer" Value="$(RustDeskServer)" />
+  </ItemGroup>
+
   <!-- Logos dos laboratórios (cabeçalho e escolha da unidade). -->
   <ItemGroup>
     <Resource Include="Assets\Labs\*.png" />

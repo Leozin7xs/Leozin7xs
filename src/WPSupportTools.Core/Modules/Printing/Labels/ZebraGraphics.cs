@@ -12,8 +12,9 @@ namespace WPSupportTools.Core.Modules.Printing.Labels;
 ///         "Opções de gráficos" em Interpolação Clipart, Modo de transferência Impressão direta e Tipo de gráfico ZIP. O driver vem com
 ///         Interpolação em Foto. Com "Baixar" ele troca o tipo de gráfico para Padrão; por isso os três são gravados
 ///         juntos.</item>
-///   <item><b>ZDesigner TLP 2844</b> (driver EPL antigo, bloco privado de 1533 bytes): Darkness 13, Dithering None e
-///         "rotate 180°" marcado. Darkness e Dithering ficam numa área protegida por um CRC-16 (CCITT, polinômio
+///   <item><b>ZDesigner 5.x</b> (pacote antigo: TLP 2844, GC420t EPL e ZPL, ZD220/ZD230 EPL; bloco privado de 1533
+///         bytes, o mesmo em todos os modelos): Dithering None, Direct thermal, Darkness 13 (escala até 15, EPL) ou 26
+///         (até 30, ZPL), velocidade máxima na GC420 e, nos EPL, "rotate 180°" marcado. Darkness e Dithering ficam numa área protegida por um CRC-16 (CCITT, polinômio
 ///         0x1021) que vai até o fim do DEVMODE; sem recalcular o CRC o driver descarta essas opções. O CRC é
 ///         recalculado pela diferença em relação ao DEVMODE lido do driver (CRC é linear), sem precisar saber onde
 ///         a área começa.</item>
@@ -22,7 +23,7 @@ namespace WPSupportTools.Core.Modules.Printing.Labels;
 /// </summary>
 public static class ZebraGraphics
 {
-    private enum Layout { Unknown, Zpl, Tlp2844 }
+    private enum Layout { Unknown, Zpl, Classic }
 
     /// <summary>Assinatura gravada pelos drivers ZDesigner (NiceLabel) no fim do bloco privado.</summary>
     private static readonly byte[] Signature = Encoding.ASCII.GetBytes("NICELbl");
@@ -54,8 +55,8 @@ public static class ZebraGraphics
 
     private static int ZplDarknessOnScreen(uint value) => (int)Math.Round(value * 30 / 1000.0);
 
-    // ---- ZDesigner TLP 2844 (driver EPL antigo) ----
-    private const int TlpDriverExtra = 1533;
+    // ---- ZDesigner 5.x (mapeado na TLP 2844; conferido na GC420t EPL/ZPL, ZD220 EPL e ZD230 EPL) ----
+    private const int ClassicDriverExtra = 1533;
     /// <summary>"rotate 180°": 1 byte, 0/1. Fica fora da área do CRC.</summary>
     private const int TlpRotateOffset = 230;
     /// <summary>CRC-16 da área protegida (uint32, só os 16 bits de baixo são usados).</summary>
@@ -64,13 +65,75 @@ public static class ZebraGraphics
     private const int TlpDarknessOffset = 1252;
     /// <summary>Dithering: 0 = Smooth, 1 = Scanned, 2 = Detail, 3 = None (uint32).</summary>
     private const int TlpDitheringOffset = 1488;
+    /// <summary>Media settings. EPL: 0 = Direct thermal, 1 = Thermal transfer; no driver ZPL é o contrário.</summary>
+    private const int ClassicMediaOffset = 1364;
+    /// <summary>Velocidade. EPL: décimos de cm/s (50, 76, 101); ZPL: polegadas/s (2, 3, 4).</summary>
+    private const int ClassicSpeedOffset = 1256;
     /// <summary>Nome do modelo gravado pelo driver (ASCII, terminado em zero).</summary>
     private const int TlpModelOffset = 1700;
-    private static readonly byte[] TlpModel = Encoding.ASCII.GetBytes("ZDesigner TLP 2844\0");
+    private static readonly byte[] ClassicModelPrefix = Encoding.ASCII.GetBytes("ZDesigner ");
+    private const int ClassicModelMaxLength = 48;
 
     public const int TlpDarkness = 13;
     public const int TlpDitheringNone = 3;
     private static readonly string[] DitheringNames = ["Smooth", "Scanned", "Detail", "None"];
+
+    /// <summary>Gráficos em "None" (tudo preto, sem meio-tom)? Só isso, sem olhar escuridão etc.</summary>
+    public static bool IsGraphicsNone(byte[] devMode) => LayoutOf(devMode) switch
+    {
+        Layout.Zpl => Read(devMode, InterpolationOffset) == Clipart && Read(devMode, TransferModeOffset) == DirectPrint &&
+                      Read(devMode, GraphicsTypeOffset) == Zip,
+        Layout.Classic => Read(devMode, TlpDitheringOffset) == TlpDitheringNone,
+        _ => true,
+    };
+
+    /// <summary>Cópia só com os gráficos em "None" (escuridão, modo e rotação ficam como estão).</summary>
+    public static byte[] WithGraphicsNone(byte[] devMode)
+    {
+        var copy = (byte[])devMode.Clone();
+        switch (LayoutOf(copy))
+        {
+            case Layout.Zpl:
+                WriteZplGraphics(copy);
+                break;
+            case Layout.Classic:
+                BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(TlpDitheringOffset), TlpDitheringNone);
+                FixTlpCrc(devMode, copy);
+                break;
+        }
+        return copy;
+    }
+
+    private static void WriteZplGraphics(byte[] copy)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(InterpolationOffset), Clipart);
+        BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(TransferModeOffset), DirectPrint);
+        BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(GraphicsTypeOffset), Zip);
+    }
+
+    /// <summary>O driver 5.x de linguagem EPL tem escuridão até 15 e imprime girado; o ZPL vai até 30, em retrato.</summary>
+    private static bool IsEpl(byte[] devMode) => ZebraModel.LanguageOf(ClassicModel(devMode)) == ZebraLanguage.Epl;
+
+    private static int ClassicDarkness(byte[] devMode) => IsEpl(devMode) ? TlpDarkness : ZplDarkness;
+
+    private static uint ClassicDirectThermal(byte[] devMode) => IsEpl(devMode) ? 0u : 1u;
+
+    /// <summary>Velocidade máxima, conferida na lista do driver de cada modelo; null = modelo não conferido, fica como está.</summary>
+    private static uint? ClassicTopSpeed(byte[] devMode) =>
+        ClassicModel(devMode) switch
+        {
+            var m when m.Contains("GC420", StringComparison.OrdinalIgnoreCase) => IsEpl(devMode) ? 101u : 4u,
+            var m when m.Contains("TLP 2844", StringComparison.OrdinalIgnoreCase) && IsEpl(devMode) => 83u,
+            var m when m.Contains("ZD220", StringComparison.OrdinalIgnoreCase) && IsEpl(devMode) => 100u,
+            _ => null,
+        };
+
+    private static string ClassicModel(byte[] devMode)
+    {
+        var name = devMode.AsSpan(TlpModelOffset, ClassicModelMaxLength);
+        var end = name.IndexOf((byte)0);
+        return Encoding.ASCII.GetString(end < 0 ? name : name[..end]);
+    }
 
     /// <summary>O DEVMODE é de um driver mapeado e os valores estão dentro do esperado?</summary>
     public static bool IsKnownLayout(byte[] devMode) => LayoutOf(devMode) != Layout.Unknown;
@@ -81,8 +144,11 @@ public static class ZebraGraphics
         Layout.Zpl => Read(devMode, InterpolationOffset) == Clipart && Read(devMode, TransferModeOffset) == DirectPrint &&
                       Read(devMode, GraphicsTypeOffset) == Zip && Read(devMode, PrintModeOffset) == DirectThermal &&
                       ZplDarknessOnScreen(Read(devMode, ZplDarknessOffset)) == ZplDarkness,
-        Layout.Tlp2844 => Read(devMode, TlpDarknessOffset) == TlpDarkness &&
-                          Read(devMode, TlpDitheringOffset) == TlpDitheringNone && devMode[TlpRotateOffset] == 1,
+        Layout.Classic => Read(devMode, TlpDarknessOffset) == ClassicDarkness(devMode) &&
+                          Read(devMode, TlpDitheringOffset) == TlpDitheringNone &&
+                          Read(devMode, ClassicMediaOffset) == ClassicDirectThermal(devMode) &&
+                          (ClassicTopSpeed(devMode) is not { } speed || Read(devMode, ClassicSpeedOffset) == speed) &&
+                          (!IsEpl(devMode) || devMode[TlpRotateOffset] == 1),
         _ => true,
     };
 
@@ -93,19 +159,21 @@ public static class ZebraGraphics
         switch (LayoutOf(copy))
         {
             case Layout.Zpl:
-                BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(InterpolationOffset), Clipart);
-                BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(TransferModeOffset), DirectPrint);
-                BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(GraphicsTypeOffset), Zip);
+                WriteZplGraphics(copy);
                 BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(PrintModeOffset), DirectThermal);
                 if (ZplDarknessOnScreen(Read(copy, ZplDarknessOffset)) != ZplDarkness)
                     BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(ZplDarknessOffset), ZplDarknessValue(ZplDarkness));
                 break;
 
-            case Layout.Tlp2844:
-                BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(TlpDarknessOffset), TlpDarkness);
+            case Layout.Classic:
+                BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(TlpDarknessOffset), (uint)ClassicDarkness(copy));
                 BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(TlpDitheringOffset), TlpDitheringNone);
+                BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(ClassicMediaOffset), ClassicDirectThermal(copy));
+                if (ClassicTopSpeed(copy) is { } speed)
+                    BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(ClassicSpeedOffset), speed);
                 FixTlpCrc(devMode, copy);
-                copy[TlpRotateOffset] = 1;
+                if (IsEpl(copy))
+                    copy[TlpRotateOffset] = 1;
                 break;
         }
 
@@ -126,13 +194,14 @@ public static class ZebraGraphics
                        $"{(transfer == DirectPrint ? "impressão direta" : "baixar")}, " +
                        $"gráfico {(graphics == Zip ? "ZIP" : graphics == GraphicsTypeDefault ? "Padrão" : graphics.ToString())}";
 
-            case Layout.Tlp2844:
+            case Layout.Classic:
                 var dithering = Read(devMode, TlpDitheringOffset);
                 return $"darkness {Read(devMode, TlpDarknessOffset)}, dithering {DitheringNames[dithering]}, " +
+                       $"{(Read(devMode, ClassicMediaOffset) == ClassicDirectThermal(devMode) ? "térmico direto" : "transferência térmica")}, " +
                        $"{(devMode[TlpRotateOffset] == 1 ? "rotação 180°" : "sem rotação 180°")}";
 
             default:
-                return "gráficos: driver não reconhecido, não alterados";
+                return $"gráficos: driver não reconhecido (bloco de {new Platform.DevMode(devMode).DriverExtraSize} bytes), não alterados";
         }
     }
 
@@ -148,11 +217,11 @@ public static class ZebraGraphics
             Read(devMode, ZplDarknessOffset) <= 1000)
             return Layout.Zpl;
 
-        if (driverExtra == TlpDriverExtra && devMode.Length == 220 + TlpDriverExtra &&
-            devMode.AsSpan(TlpModelOffset).StartsWith(TlpModel) &&
-            Read(devMode, TlpDarknessOffset) <= 15 && Read(devMode, TlpDitheringOffset) <= 3 &&
-            devMode[TlpRotateOffset] <= 1 && Read(devMode, TlpCrcOffset) <= ushort.MaxValue)
-            return Layout.Tlp2844;
+        if (driverExtra == ClassicDriverExtra && devMode.Length == 220 + ClassicDriverExtra &&
+            devMode.AsSpan(TlpModelOffset).StartsWith(ClassicModelPrefix) &&
+            Read(devMode, TlpDarknessOffset) <= (IsEpl(devMode) ? 15u : 30u) && Read(devMode, TlpDitheringOffset) <= 3 &&
+            devMode[TlpRotateOffset] <= 1 && Read(devMode, ClassicMediaOffset) <= 1 && Read(devMode, TlpCrcOffset) <= ushort.MaxValue)
+            return Layout.Classic;
 
         return Layout.Unknown;
     }

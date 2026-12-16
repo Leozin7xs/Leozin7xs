@@ -45,16 +45,39 @@ jobs:
           New-Item -ItemType Directory -Force publish/win-x64 | Out-Null
           Set-Content publish/win-x64/chave-publica.txt $publica -NoNewline
 
+      # O .exe é público: dentro dele vai só o resumo da senha, que não mostra a senha.
+      - name: Senha da Área do técnico
+        id: tecnico
+        shell: pwsh
+        env:
+          WPST_SENHA_TECNICO: ${{ secrets.WPST_SENHA_TECNICO }}
+        run: |
+          $senha = "$env:WPST_SENHA_TECNICO".TrimEnd("`r", "`n")
+          if (-not $senha) {
+            Write-Host "::warning::Segredo WPST_SENHA_TECNICO não configurado: nesta versão a Área do técnico não abre."
+            exit 0
+          }
+          if ($senha.Length -lt 12) { throw "WPST_SENHA_TECNICO precisa ter pelo menos 12 caracteres (o .exe é público)." }
+          $voltas = 600000
+          $sal = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(16)
+          $resumo = [System.Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2($senha, $sal, $voltas, [System.Security.Cryptography.HashAlgorithmName]::SHA256, 32)
+          "resumo=$voltas.$([Convert]::ToBase64String($sal)).$([Convert]::ToBase64String($resumo))" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Gerar .exe
         shell: pwsh
         env:
           CHAVE_PUBLICA: ${{ steps.chave.outputs.publica }}
           WPST_TSPRINT_TOKEN: ${{ secrets.WPST_TSPRINT_TOKEN }}
+          SENHA_TECNICO: ${{ steps.tecnico.outputs.resumo }}
+          WPST_RUSTDESK: ${{ secrets.WPST_RUSTDESK }}
         run: |
           $argumentos = @('publish', 'src/WPSupportTools.App', '-p:PublishProfile=win-x64', '-p:DebugType=none')
           if ($env:CHAVE_PUBLICA) { $argumentos += "-p:UpdatePublicKey=$env:CHAVE_PUBLICA" }
           if ($env:WPST_TSPRINT_TOKEN) { $argumentos += "-p:TSPrintToken=$env:WPST_TSPRINT_TOKEN" }
           else { Write-Host "::warning::Segredo WPST_TSPRINT_TOKEN não configurado: esta versão não preenche a senha do TSPrint." }
+          if ($env:SENHA_TECNICO) { $argumentos += "-p:TechnicianPasswordHash=$env:SENHA_TECNICO" }
+          if ($env:WPST_RUSTDESK) { $argumentos += "-p:RustDeskServer=$($env:WPST_RUSTDESK.Trim())" }
+          else { Write-Host "::warning::Segredo WPST_RUSTDESK não configurado: o RustDesk será instalado sem o servidor da WP." }
           dotnet @argumentos
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
