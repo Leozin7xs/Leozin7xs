@@ -303,8 +303,8 @@
                 <DockPanel Grid.Row="3" Margin="2,10,0,0">
                     <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding CopyRustDeskCommand}" Padding="12,6"
                             Margin="16,0,0,0" FontSize="12" Content="Copiar configuração do RustDesk"
-                            ToolTip="Para o PC que já tem o RustDesk sem o servidor da WP: é só colar nele"
-                            Visibility="{Binding CanCopyRustDesk, Converter={StaticResource BoolVisibility}}" />
+                            ToolTip="Só se o RustDesk não aceitar sozinho: é colar em Configurações, Rede"
+                            Visibility="{Binding ShowCopyRustDesk, Converter={StaticResource BoolVisibility}}" />
                     <TextBlock FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
                                Text="Fora desta lista: o UniLab tem botão próprio na tela inicial, e o Office precisa da licença de vocês." />
                 </DockPanel>

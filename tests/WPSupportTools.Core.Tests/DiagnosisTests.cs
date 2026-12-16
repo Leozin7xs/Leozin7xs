@@ -73,7 +73,11 @@ public sealed class NetworkTestTests : IDisposable
 
     private async Task<(SequenceReport Report, Verdict Verdict, MaintenanceSequence Sequence)> RunAsync()
     {
-        var sequence = NetworkModule.CreateTest(_fake.Build() with { Network = _network });
+        // Só as etapas de rede, que no app são o fim do "Computador lento ou travando".
+        var sequence = new MaintenanceSequence("teste.rede", "Testando a internet…", NetworkSteps.All(_fake.Build() with { Network = _network }))
+        {
+            Diagnosis = new DiagnosisTexts(Finding.NetworkArea, "A internet está funcionando bem", "Chame o suporte."),
+        };
         var report = await new SequenceRunner(isElevated: false).RunAsync(sequence, new DelegateRunEventSink(_ => { }));
         return (report, Verdict.From(sequence, report)!, sequence);
     }
@@ -222,7 +226,15 @@ public sealed class NetworkTestTests : IDisposable
 
     [Fact]
     public void Network_test_never_asks_for_administrator() =>
-        Assert.False(NetworkModule.CreateTest().RequiresElevation);
+        Assert.DoesNotContain(NetworkSteps.All(PlatformServices.Windows), s => s.RequiresElevation);
+
+    [Fact]
+    public void The_internet_is_tested_by_the_slow_computer_button_and_has_no_button_of_its_own()
+    {
+        Assert.Contains(ComputerModule.CreateSlow().Steps, s => s.Id == "network.speed");
+        Assert.DoesNotContain(ModuleCatalog.All, m => m.Id == "network");
+        Assert.False(SequenceCatalog.TryCreate("network.test", out _));
+    }
 }
 
 public sealed class SlowComputerTests : IDisposable

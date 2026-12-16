@@ -11,11 +11,16 @@ public sealed record DiagnosisTexts(string Area, string HealthyTitle, string Hea
 /// <summary>A resposta do diagnóstico: o que houve e o que fazer.</summary>
 public sealed record Verdict(FindingLevel Level, string Title, string Message, bool SuggestRestart)
 {
-    /// <summary>Null quando a sequência não é de diagnóstico.</summary>
+    /// <summary>
+    /// Null quando a sequência não é de diagnóstico, a não ser que uma correção tenha parado por um motivo que a própria
+    /// pessoa resolve (ex.: impressora desligada): aí a resposta é esse motivo, e não "não foi possível concluir".
+    /// </summary>
     public static Verdict? From(MaintenanceSequence sequence, SequenceReport report)
     {
         if (sequence.Diagnosis is not { } texts)
-            return null;
+            return report.Outcome == SequenceOutcome.Failed && report.Findings.FirstOrDefault(f => f.Level == FindingLevel.Problem) is { } reason
+                ? new Verdict(reason.Level, reason.Title, reason.Advice, reason.RestartHelps)
+                : null;
 
         var findings = report.Findings.ToList();
 

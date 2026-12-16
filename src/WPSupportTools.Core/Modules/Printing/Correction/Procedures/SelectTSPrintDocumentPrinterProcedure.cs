@@ -79,6 +79,7 @@ public sealed class SelectTSPrintDocumentPrinterProcedure(PlatformServices platf
 
         if (platform.Printers.LastNote is { } note)
             context.Log(note);
+        printers = PrintingState.ApplyCommunication(context.State, printers);
 
         foreach (var p in printers.Where(DocumentPrinterSelector.IsPhysicalDocumentPrinter))
             context.Log($"Impressora: '{p.Name}' (driver {p.DriverName}, porta {p.PortName}, " +

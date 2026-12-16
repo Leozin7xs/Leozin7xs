@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.1):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.2):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -56,6 +56,8 @@ Procedimento manual da WP, definido em
 1. Ver se a fila de impressão está travada (documento com erro).
    Se SIM → cancelar os documentos da impressora travada, net stop / net start spooler; se for compartilhada
             por outro computador e a fila não limpou, excluir e conectar de novo; conferir se destravou.
+   Sempre → a impressora A4 responde (cabo USB, rede ou o computador que compartilha)? Se responde, mas o Windows
+            a marcou como offline, voltar para online.
    Sempre → a impressora A4 do TSPrint (pasta "root") existe e está funcionando? Se não, e houver
             outra funcionando, trocar no TSPrint (havendo várias, pela padrão do Windows).
    Se NÃO estava travada → ver se o TSPrint está aberto; se não estiver, abrir.
@@ -71,10 +73,12 @@ Procedimento manual da WP, definido em
 | 6 | Cancelando documentos restantes | `printing.cancel-remaining-jobs` | fila travada | sim |
 | 7 | Reconectando impressora compartilhada | `printing.reconnect-shared` | fila travada, ainda com documento e impressora compartilhada por outro computador | não |
 | 8 | Conferindo se a fila destravou | `printing.recheck-queue` | fila travada | não |
-| 9 | Conferindo a conexão do TSPrint | `printing.tsprint-server` | sempre | não |
-| 10 | Conferindo a impressora A4 no TSPrint | `printing.tsprint-printer` | sempre | não |
-| 11 | Verificando o TSPrint | `printing.check-tsprint` | fila normal | não |
-| 12 | Abrindo o TSPrint | `printing.start-tsprint` | fila normal e TSPrint fechado | não |
+| 9 | Testando a comunicação com a impressora | `printing.communication` | sempre | não |
+| 10 | Voltando a impressora para online | `printing.bring-online` | responde, mas o Windows a marca como offline | sim |
+| 11 | Conferindo a conexão do TSPrint | `printing.tsprint-server` | sempre | não |
+| 12 | Conferindo a impressora A4 no TSPrint | `printing.tsprint-printer` | sempre | não |
+| 13 | Verificando o TSPrint | `printing.check-tsprint` | fila normal | não |
+| 14 | Abrindo o TSPrint | `printing.start-tsprint` | fila normal e TSPrint fechado | não |
 
 **Conexão do TSPrint (padrão WP, igual em todas as unidades):** servidor **Compartilhado**, 20 processos,
 intervalo 2 s, URL `http://imp.unilab.app.br/tsprint`, código ADM `01451`, porta 3080 (`TSPrintServerSettings`).
@@ -88,6 +92,20 @@ intervalo 2 s, URL `http://imp.unilab.app.br/tsprint`, código ADM `01451`, port
 - Depois de reconfigurar, o TSPrint pode ficar sem impressoras: as etapas seguintes criam as pastas `root`
   (A4), `pdf` (Microsoft Print to PDF, só baixa) e `etiq` (Zebra), seguindo os campos das pastas existentes.
 
+**Comunicação com a impressora (v0.9.2, `PrinterLink`):** só testa, não imprime nada.
+- **USB:** a porta tem aparelho ligado? Se não: "desligada ou com o cabo solto".
+- **Rede:** tenta as portas 9100, 515 e 631 e o ping, duas vezes (a primeira pode só acordar a impressora). Se este PC
+  está sem rede, diz isso em vez de culpar a impressora. Responde ao ping mas não imprime: só conta como problema se o
+  Windows também a marca como offline.
+- **Compartilhada:** o computador que compartilha responde (portas 445 e 139 ou ping)?
+- **Porta WSD** (impressora que o Windows achou sozinho, WSD ou IPP): o endereço vem das propriedades do dispositivo
+  (`DiscoveredPrinterAddress`). Ele pode mudar sem atrapalhar a impressão, então a falta de resposta só conta se o
+  Windows também a marca como offline.
+- A etapa só falha se nenhuma impressora A4 serve. Aí a tela mostra o motivo e o que fazer, com "Testar de novo". Se outra responde, a etapa 12 decide a troca, tratando a que não
+  respondeu como desligada. **Endereço que mudou só é avisado:** trocar sozinho poderia mandar um laudo para outro lugar.
+- **Offline por engano** (`WindowsPrinterOnline`): desmarca "Usar impressora offline". Em impressora de rede, se não era
+  isso ou se o offline voltou, desliga o "Status SNMP" da porta; nessa impressora o Windows deixa de avisar "sem papel".
+
 **Impressora A4 no TSPrint:** só impressoras físicas contam (PDF, XPS, OneNote, fax e Zebras ficam de fora).
 - A do TSPrint está funcionando → nada muda.
 - Está instalada mas precisa de atenção (sem papel, sem tinta/toner, tampa aberta, papel atolado) → avisa e
@@ -99,7 +117,7 @@ intervalo 2 s, URL `http://imp.unilab.app.br/tsprint`, código ADM `01451`, port
 Diagnóstico somente leitura para um PC com problema: `tools/diagnostico-impressoras.ps1`.
 
 Etapas que não se aplicam aparecem como "não necessária". O aviso do UAC só aparece quando a fila
-está travada, uma única vez para as etapas 2–6. O processo de administrador recebe a lista das impressoras
+está travada (uma única vez para as etapas 2–6) ou na etapa 10. O processo de administrador recebe a lista das impressoras
 travadas e mexe somente nelas. O TSPrint é aberto como o próprio usuário, nunca como administrador.
 
 **Fila travada** = há ao menos um documento com status de erro, offline, sem papel, bloqueado ou pedindo
@@ -264,9 +282,10 @@ gravados pelo app. Só é alterado com o bloco exatamente nesse formato (1533 by
 modelo" — ver docs). GC420t: opções não mapeadas (o driver travou ao abrir as preferências no PC de teste).
 Comandos de calibração a validar com cada modelo.
 
-## Testar a internet (botão "Testar a internet", v0.7.9)
+## Teste da internet (fim do "Computador lento ou travando")
 
-Só mede: não altera nada e não pede administrador. Etapas (`Modules/Network`):
+Até a v0.9.1 havia também um botão "Testar a internet"; saiu na v0.9.2, porque na unidade o "Computador lento" já faz o
+teste e o suporte usa o Speedtest. Só mede: não altera nada e não pede administrador. Etapas (`Modules/Network`):
 
 | Etapa | O que conclui |
 |---|---|
@@ -299,7 +318,7 @@ segue atalhos de pasta, não mexe no que está em uso nem nas pastas do UniLab/T
 usuário grava, o serviço só apaga arquivos soltos: entrar em subpastas com a conta do sistema permitiria trocar uma
 pasta por um atalho e fazê-lo apagar outra coisa.
 
-**Resposta:** os dois diagnósticos terminam numa resposta (`Verdict`), verde, amarela ou vermelha, em vez de "Correção
+**Resposta:** o diagnóstico termina numa resposta (`Verdict`), verde, amarela ou vermelha, em vez de "Correção
 concluída". Vermelha conta como falha no painel (com o log); amarela e verde perguntam se melhorou.
 
 ## Área do técnico (link no rodapé, v0.8.1)
@@ -341,8 +360,9 @@ WinRAR e Flameshot; os que faltam no PC já vêm marcados. Lista fechada. Instal
 sem janela, usando o `winget.exe` da pasta protegida do Windows (nunca o atalho do perfil do usuário). O RustDesk não
 está no winget: vem do GitHub oficial, com SHA-256 e assinatura digital conferidos, e recebe o servidor da WP (segredo
 `WPST_RUSTDESK`). A senha fixa do RustDesk **não** vai no app: o técnico digita. Depois de cada um, confere se entrou.
-"Copiar configuração do RustDesk" serve para o PC que já tinha o RustDesk sem o
-servidor: é só colar em Configurações → Rede. "Parar" espera o programa atual terminar. O UniLab tem botão próprio; o Office fica fora (licença).
+Se o PC já tem o RustDesk com outro servidor (ou sem nenhum), a linha vem marcada como "falta o servidor da WP" e o mesmo
+botão grava a configuração (`rustdesk --config`, v0.9.2), lendo de volta para conferir. O botão de copiar e colar só
+aparece se o RustDesk não aceitar. "Parar" espera o programa atual terminar. O UniLab tem botão próprio; o Office fica fora (licença).
 
 ## Vigia da impressão (serviço, v0.9.0)
 
@@ -352,7 +372,7 @@ O serviço confere a impressão uma vez por minuto (`Modules/Printing/Watch/Prin
 |---|---|
 | Serviço de impressão parado em duas conferências seguidas | liga de novo (se não estiver desativado) |
 | Documento com erro há 3 min, ou "imprimindo" sem sair página há 10 min, com a impressora pronta | reinicia o serviço de impressão **sem apagar a fila**; o Windows tenta o mesmo documento de novo |
-| Impressora USB conectada, mas marcada como offline em duas conferências seguidas | volta para online |
+| Impressora USB ou de rede que responde, mas está marcada como offline em duas conferências seguidas | volta para online |
 
 Não age com a impressora desligada, sem papel, em pausa ou com o cabo solto, durante uma manutenção, nem enquanto outra
 impressora estiver imprimindo. Cada documento causa no máximo um reinício por dia, e nunca há dois em menos de 15 min.
@@ -447,8 +467,8 @@ guardados nos últimos 90 dias também são enviados. Sem internet, tentam de no
 
 ## Internet
 
-- **Interface:** envia os registros de uso acima para o painel (quando configurado). Os botões de internet e de
-  computador lento também acessam os endereços de teste descritos nas seções deles, sem enviar dados do PC.
+- **Interface:** envia os registros de uso acima para o painel (quando configurado). O botão de
+  computador lento também acessa os endereços de teste descritos na seção do teste da internet, sem enviar dados do PC.
 - **Serviço** (só no PC instalado): consulta e baixa atualizações do GitHub (`latest.json` e o `.exe` do release
   "unidades") — autorizado pelo suporte.
 - Logs nunca são enviados.

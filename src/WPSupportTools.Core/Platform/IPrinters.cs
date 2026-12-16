@@ -9,10 +9,12 @@ namespace WPSupportTools.Core.Platform;
 /// <param name="IsPaused">Fila em pausa ("Pausar impressão").</param>
 /// <param name="PortAddress">Porta de rede: o IP/nome do aparelho (ex.: "192.168.0.50"); null fora de porta de rede
 /// ou sem como saber. Duas impressoras com o mesmo endereço são o mesmo aparelho instalado duas vezes.</param>
+/// <param name="DiscoveredAddress">Porta "WSD-...": o último endereço em que o Windows achou a impressora. Pode estar
+/// velho sem atrapalhar a impressão, porque o Windows a procura de novo sozinho.</param>
 public sealed record InstalledPrinter(
     string Name, string DriverName, string PortName, bool IsOffline, bool IsDefault, string? Problem = null,
     bool? UsbConnected = null, string? ServerName = null, string? ShareName = null, string? PortAddress = null,
-    bool IsPaused = false)
+    bool IsPaused = false, string? DiscoveredAddress = null)
 {
     /// <summary>Conexão com impressora compartilhada por outro computador (\\servidor\impressora).</summary>
     public bool IsConnection => !string.IsNullOrEmpty(ServerName) && Name.StartsWith(@"\\", StringComparison.Ordinal);

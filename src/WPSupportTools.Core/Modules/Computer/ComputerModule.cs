@@ -20,7 +20,7 @@ public static class ComputerModule
         [
             new SupportAction(
                 Title: "Computador lento ou travando",
-                Description: "Procura a causa, limpa arquivos temporários e testa a internet.",
+                Description: "Limpa o computador e testa a internet. Use também se a internet estiver ruim.",
                 Kind: SupportActionKind.Diagnostico,
                 SequenceId: SlowId,
                 IconGlyph: "",
@@ -39,7 +39,7 @@ public static class ComputerModule
             new CleanUserTempProcedure(platform),
             new CleanWindowsTempProcedure(platform),
             new CheckDiskProcedure(platform),   // depois da limpeza: conta o espaço que sobrou
-            .. NetworkModule.Steps(platform),
+            .. NetworkSteps.All(platform),
         ])
     {
         Diagnosis = new DiagnosisTexts(Finding.ComputerArea, "Não achei nada de errado neste computador",

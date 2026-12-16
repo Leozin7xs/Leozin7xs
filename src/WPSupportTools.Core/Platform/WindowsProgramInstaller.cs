@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.ServiceProcess;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -117,27 +118,93 @@ public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgram
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* sobra temporária */ }
         }
 
-        if (rustDesk is null)
-            return "Falta configurar o servidor: esta versão do app saiu sem os dados dele.";
-        return await ConfigureRustDeskAsync(rustDesk, cancellationToken) ? "Servidor da WP configurado." : "Não deu para confirmar o servidor: confira em Configurações → Rede.";
+        // O servidor da WP entra em seguida, por FinishSetupAsync.
+        return rustDesk is null ? "Falta configurar o servidor: esta versão do app saiu sem os dados dele." : null;
     }
 
-    private static async Task<bool> ConfigureRustDeskAsync(RustDeskServer server, CancellationToken cancellationToken)
-    {
-        var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RustDesk", "rustdesk.exe");
-        if (!File.Exists(exe))
-            return false;
+    private const string RustDeskService = "RustDesk";
+    private static string RustDeskExe =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RustDesk", "rustdesk.exe");
 
-        // O RustDesk só aceita a configuração com o serviço dele no ar, o que leva alguns segundos após instalar.
-        for (var attempt = 0; attempt < 5; attempt++)
+    public async Task<string?> PendingSetupAsync(SetupProgram program, CancellationToken cancellationToken)
+    {
+        if (program.Source != ProgramSource.RustDeskRelease || rustDesk is null)
+            return null;
+        // Com o serviço parado o RustDesk responde pelo perfil de quem perguntou, e não pelo que o PC usa de verdade.
+        var ready = File.Exists(RustDeskExe) && IsRustDeskServiceRunning() && await HasServerAsync(rustDesk, cancellationToken);
+        return ready ? null : "Instalado, mas falta o servidor da WP";
+    }
+
+    /// <summary>Grava o servidor da WP pelo próprio RustDesk ("--config"), o mesmo que colar na tela dele.</summary>
+    public async Task<string> FinishSetupAsync(SetupProgram program, CancellationToken cancellationToken)
+    {
+        if (program.Source != ProgramSource.RustDeskRelease || rustDesk is null)
+            return "";
+        if (!File.Exists(RustDeskExe))
+            throw new InvalidOperationException("o RustDesk não está na pasta padrão (Arquivos de Programas)");
+
+        // Logo depois de instalar, o serviço dele leva alguns segundos para aceitar a configuração.
+        for (var attempt = 0; attempt < 6; attempt++)
         {
-            await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken);
-            await RunAsync(exe, ["--config", server.ToConfigText()], TimeSpan.FromSeconds(30), cancellationToken);
-            var (_, host) = await RunAsync(exe, ["--option", "custom-rendezvous-server"], TimeSpan.FromSeconds(30), cancellationToken);
-            if (host.Contains(server.Host, StringComparison.OrdinalIgnoreCase))
-                return true;
+            if (attempt > 0)
+                await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken);
+            if (!StartRustDeskService())
+                continue;
+            await RunAsync(RustDeskExe, ["--config", rustDesk.ToConfigText()], TimeSpan.FromSeconds(30), cancellationToken);
+            if (await HasServerAsync(rustDesk, cancellationToken))
+                return "Servidor da WP configurado.";
         }
-        return false;
+        throw new InvalidOperationException(IsRustDeskServiceRunning()
+            ? "o RustDesk não aceitou o servidor da WP"
+            : "o serviço do RustDesk não está rodando");
+    }
+
+    private static async Task<bool> HasServerAsync(RustDeskServer server, CancellationToken cancellationToken)
+    {
+        foreach (var (option, expected) in new[]
+                 {
+                     ("custom-rendezvous-server", server.Host), ("key", server.Key),
+                     ("relay-server", server.Relay), ("api-server", server.Api),
+                 })
+        {
+            var (_, output) = await RunAsync(RustDeskExe, ["--option", option], TimeSpan.FromSeconds(30), cancellationToken);
+            if (!IsOptionValue(output, expected))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>A resposta de "--option" é o valor numa linha só (vazia quando a opção não existe).</summary>
+    internal static bool IsOptionValue(string output, string expected) =>
+        string.Equals(output.Trim(), expected.Trim(), StringComparison.Ordinal);
+
+    private static bool IsRustDeskServiceRunning()
+    {
+        try
+        {
+            using var service = new ServiceController(RustDeskService);
+            return service.Status == ServiceControllerStatus.Running;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;   // não existe: o RustDesk foi só aberto, e não instalado
+        }
+    }
+
+    private static bool StartRustDeskService()
+    {
+        try
+        {
+            using var service = new ServiceController(RustDeskService);
+            if (service.Status == ServiceControllerStatus.Stopped)
+                service.Start();
+            service.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(15));
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ServiceProcess.TimeoutException)
+        {
+            return false;
+        }
     }
 
     internal sealed record RustDeskRelease(string Url, string Sha256, long Size);
@@ -195,7 +262,7 @@ public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgram
             try { process.Kill(entireProcessTree: true); }
             catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { /* já tinha saído */ }
             cancellationToken.ThrowIfCancellationRequested();
-            throw new TimeoutException($"passou de {timeout.TotalMinutes:0} minuto(s) sem terminar");
+            throw new System.TimeoutException($"passou de {timeout.TotalMinutes:0} minuto(s) sem terminar");
         }
 
         // Um filho que continue aberto (ex.: o programa instalado) segura a saída: não espera por ele.

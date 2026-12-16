@@ -292,7 +292,7 @@ public sealed class UnilabTests : IDisposable
 
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         Assert.Equal(Brother, UnilabCloud.PrinterOf(_fake.Unilab.CloudConfig, ["root"]));
-        Assert.Contains("UniLab reaberto", report.Results[9].Message);
+        Assert.Contains("UniLab reaberto", report.Results[11].Message);
         Assert.True(_fake.Processes.UnilabCloudRunning);
         Assert.False(_fake.Processes.TSPrintRunning);                 // o antigo continua desligado
         Assert.DoesNotContain(@"C:\Rede_Unilab\TSPrint\TSPrint.exe", _fake.Processes.Started);
@@ -313,8 +313,8 @@ public sealed class UnilabTests : IDisposable
 
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         Assert.Empty(_fake.Processes.Started);
-        Assert.Equal(ProcedureOutcome.NotNeeded, report.Results[11].Outcome);
-        Assert.Contains("abra pelo atalho", report.Results[11].Message);
+        Assert.Equal(ProcedureOutcome.NotNeeded, report.Results[13].Outcome);
+        Assert.Contains("abra pelo atalho", report.Results[13].Message);
     }
 
     [Fact]
@@ -326,8 +326,8 @@ public sealed class UnilabTests : IDisposable
         var report = await new SequenceRunner(isElevated: false)
             .RunAsync(PrintingFixSequence.Create(_fake.Build()), new DelegateRunEventSink(_ => { }));
 
-        Assert.Equal(8, report.FailedStepIndex);
-        Assert.Contains("Instalar o UniLab", report.Results[8].Message);
+        Assert.Equal(10, report.FailedStepIndex);
+        Assert.Contains("Instalar o UniLab", report.Results[10].Message);
     }
 
     private sealed class ElevatedRecorder : IElevatedStepRunner

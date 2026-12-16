@@ -84,6 +84,23 @@ public static class PrintingState
     public static void AddJobIds(WPSupportTools.Core.Procedures.RunState state, IEnumerable<uint> ids) =>
         state.SetText(TargetJobIds, string.Join('\n', GetJobIds(state).Union(ids).Order()));
 
+    /// <summary>Há impressora A4 que responde, mas o Windows a marca como offline.</summary>
+    public const string FalseOffline = "printing.false-offline";
+
+    /// <summary>Impressoras A4 sem comunicação agora (nomes separados por quebra de linha).</summary>
+    private const string WithoutCommunication = "printing.without-communication";
+
+    public static void SetWithoutCommunication(WPSupportTools.Core.Procedures.RunState state, IEnumerable<string> printers) =>
+        state.SetText(WithoutCommunication, string.Join('\n', printers));
+
+    /// <summary>A lista do Windows, com as que não responderam ao teste marcadas como offline.</summary>
+    public static IReadOnlyList<Platform.InstalledPrinter> ApplyCommunication(
+        WPSupportTools.Core.Procedures.RunState state, IReadOnlyList<Platform.InstalledPrinter> printers)
+    {
+        var down = (state.GetText(WithoutCommunication) ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        return down.Length == 0 ? printers : printers.Select(p => down.Contains(p.Name) ? p with { IsOffline = true } : p).ToList();
+    }
+
     /// <summary>O TSPrint está aberto na sessão do usuário.</summary>
     public const string TSPrintRunning = "printing.tsprint-running";
 }

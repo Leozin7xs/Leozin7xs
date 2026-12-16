@@ -11,12 +11,12 @@ namespace WPSupportTools.Core.Modules.Printing.Watch;
 ///   <item>serviço de impressão parado → liga de novo;</item>
 ///   <item>documento parado com a impressora pronta → reinicia o serviço de impressão, <b>sem apagar nada</b>: o
 ///         Windows tenta imprimir o mesmo documento de novo;</item>
-///   <item>impressora USB conectada mas marcada como "offline" → volta para online.</item>
+///   <item>impressora USB ou de rede que responde mas está marcada como "offline" → volta para online.</item>
 /// </list>
 /// Não age quando o problema é da impressora (desligada, sem papel, cabo solto, em pausa): reiniciar não resolveria.
 /// Cada documento só causa um reinício, e nunca há dois em menos de <see cref="RestartInterval"/>.
 /// </summary>
-public sealed class PrinterWatchdog(PlatformServices platform, IAppLog log, IPrinterOnline? online = null)
+public sealed class PrinterWatchdog(PlatformServices platform, IAppLog log)
 {
     public static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(1);
 
@@ -32,6 +32,7 @@ public sealed class PrinterWatchdog(PlatformServices platform, IAppLog log, IPri
 
     private sealed record Head(uint JobId, uint? Pages, PrintJobStatus Status, DateTime Since);
 
+    private readonly HashSet<string> _offlineBefore = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Head> _heads = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>
     /// Documento → quando causou um reinício. Não sai daqui quando some da fila: logo após o reinício a fila aparece
@@ -86,10 +87,17 @@ public sealed class PrinterWatchdog(PlatformServices platform, IAppLog log, IPri
         return false;
     }
 
+    /// <summary>Só na segunda conferência seguida: ao religar, o próprio Windows costuma tirar o "offline" em segundos.</summary>
     private void BringBackOnline()
     {
-        foreach (var printer in online?.FixFalseOffline() ?? [])
-            log.Write(LogLevel.Warning, $"Vigia: '{printer}' está conectada mas o Windows a marcava como offline; voltou para online.");
+        if (platform.Online is not { } online)
+            return;
+        var found = PrinterLink.FindFalseOfflineAsync(platform, CancellationToken.None).GetAwaiter().GetResult();
+        var again = found.Where(p => _offlineBefore.Contains(p.Name)).ToList();
+        _offlineBefore.Clear();
+        _offlineBefore.UnionWith(found.Except(again).Select(p => p.Name));
+        foreach (var printer in again.Where(online.BringOnline))
+            log.Write(LogLevel.Warning, $"Vigia: '{printer.Name}' responde mas o Windows a marcava como offline; voltou para online.");
     }
 
     private void CheckQueues()

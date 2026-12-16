@@ -1,5 +1,4 @@
 using WPSupportTools.Core.Modules.Computer;
-using WPSupportTools.Core.Modules.Network;
 using WPSupportTools.Core.Modules.Printing;
 using WPSupportTools.Core.Modules.Unilab;
 
@@ -12,7 +11,6 @@ public static class ModuleCatalog
     [
         PrintingModule.Definition,
         ComputerModule.Definition,
-        NetworkModule.Definition,
         UnilabModule.Definition,
     ];
 }

@@ -54,9 +54,8 @@ internal sealed class SupportService : ServiceBase
             await Task.Delay(TimeSpan.FromMinutes(2), cancellationToken);
             if (Installer.IsRunningFromInstallDirectory())
                 Installer.RegisterPrinterSettingsAtLogon(_log);
-            var stability = new WindowsPrinterStability(_log);
-            stability.Apply();
-            var watchdog = new PrinterWatchdog(PlatformServices.Windows, _log, stability);
+            new WindowsPrinterStability(_log).Apply();
+            var watchdog = new PrinterWatchdog(PlatformServices.Windows, _log);
             while (true)
             {
                 if (await _maintenance.WaitAsync(0, cancellationToken))

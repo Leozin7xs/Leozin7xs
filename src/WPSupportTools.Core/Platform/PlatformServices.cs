@@ -16,7 +16,8 @@ public sealed record PlatformServices(
     ILabelPrinterMemory? LabelMemory = null,
     INetworkProbe? Network = null,
     IComputerHealth? Health = null,
-    ICleanupFolders? Cleanup = null)
+    ICleanupFolders? Cleanup = null,
+    IPrinterOnline? Online = null)
 {
     private static readonly WinSpool WinSpoolApi = new();
 
@@ -35,5 +36,6 @@ public sealed record PlatformServices(
         LabelPrinterMemoryFile.Default,
         new WindowsNetworkProbe(),
         new WindowsComputerHealth(),
-        new WindowsCleanupFolders());
+        new WindowsCleanupFolders(),
+        new WindowsPrinterOnline());
 }

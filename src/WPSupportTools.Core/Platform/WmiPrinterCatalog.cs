@@ -24,7 +24,12 @@ internal sealed class WmiPrinterCatalog : IPrinterCatalog
     public string? LastNote { get; private set; }
 
     /// <summary>Pelo WMI; se ele der erro, direto pelo serviço de impressão (EnumPrinters).</summary>
-    public IReadOnlyList<InstalledPrinter> List()
+    public IReadOnlyList<InstalledPrinter> List() =>
+        ReadList().Select(p => !p.IsConnection && DiscoveredPrinterAddress.IsDiscoveredPort(p.PortName)
+            ? p with { DiscoveredAddress = DiscoveredPrinterAddress.Of(p.PortName) }
+            : p).ToList();
+
+    private IReadOnlyList<InstalledPrinter> ReadList()
     {
         LastNote = null;
         try

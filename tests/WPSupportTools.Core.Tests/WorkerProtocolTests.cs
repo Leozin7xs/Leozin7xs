@@ -47,7 +47,8 @@ public class WorkerProtocolTests
     [InlineData(new[] { 7, 8 }, false)]   // TSPrint: nunca roda como administrador
     [InlineData(new[] { 2, 1 }, false)]   // fora de ordem
     [InlineData(new[] { 1, 1 }, false)]   // repetido
-    [InlineData(new[] { 9 }, false)]      // não existe
+    [InlineData(new[] { 11 }, false)]     // TSPrint: nunca como administrador
+    [InlineData(new[] { 99 }, false)]     // não existe
     public void Elevated_process_accepts_only_admin_steps_of_the_sequence(int[] steps, bool expected)
     {
         Assert.True(Modules.SequenceCatalog.TryCreate("printing.fix", out var sequence));

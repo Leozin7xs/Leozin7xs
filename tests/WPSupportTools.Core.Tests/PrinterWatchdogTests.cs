@@ -15,7 +15,7 @@ public sealed class PrinterWatchdogTests : IDisposable
     {
         _fake.Printers.Add(new InstalledPrinter("Zebra", "ZDesigner ZD220", "USB001", false, false, UsbConnected: true));
         _fake.Printers.Add(new InstalledPrinter("Laser", "HP", "IP_1", false, true));
-        _watchdog = new PrinterWatchdog(_fake.Build(), _log, _online);
+        _watchdog = new PrinterWatchdog(_fake.Build() with { Online = _online }, _log);
     }
 
     public void Dispose() => _fake.Dispose();
@@ -171,15 +171,17 @@ public sealed class PrinterWatchdogTests : IDisposable
     [Fact]
     public void Printer_brought_back_online_goes_to_the_log()
     {
-        _online.Next = ["Zebra"];
+        _fake.Printers.Clear();
+        _fake.Printers.Add(new("Zebra", "ZDesigner ZD220-203dpi ZPL", "USB001", IsOffline: true, IsDefault: false, UsbConnected: true));
+        Minutes(1);
+        Assert.Empty(_log.Lines);   // ao religar, o próprio Windows costuma resolver em segundos
         Minutes(1);
         Assert.Contains("voltou para online", Assert.Single(_log.Lines));
     }
 
     private sealed class FakeOnline : IPrinterOnline
     {
-        public IReadOnlyList<string> Next { get; set; } = [];
-        public IReadOnlyList<string> FixFalseOffline() => Next;
+        public bool BringOnline(InstalledPrinter printer) => true;
     }
 
     private sealed class ListLog : IAppLog

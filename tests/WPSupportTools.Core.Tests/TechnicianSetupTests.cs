@@ -148,6 +148,51 @@ public sealed class TechnicianSetupTests
     }
 
     [Fact]
+    public async Task Rustdesk_already_there_without_the_server_is_configured_by_the_app()
+    {
+        var installer = new FakeInstaller { Names = { "RustDesk" }, Pending = "Instalado, mas falta o servidor da WP" };
+        var setup = new ProgramSetup(installer, new NullLog());
+
+        var row = (await setup.ReadAsync(CancellationToken.None)).Single(p => p.Program.Id == SetupCatalog.RustDeskId);
+        Assert.Equal("RustDesk", row.InstalledAs);
+        Assert.NotNull(row.Pending);
+
+        var result = await setup.InstallAsync(row.Program, CancellationToken.None);
+        Assert.Equal("Já estava instalado. Servidor da WP configurado.", result.Message);
+        Assert.Empty(installer.Installed);
+        Assert.Null((await setup.ReadAsync(CancellationToken.None)).Single(p => p.Program.Id == SetupCatalog.RustDeskId).Pending);
+
+        await setup.InstallAsync(row.Program, CancellationToken.None);
+        Assert.Equal(1, installer.Finished);   // já configurado: não grava de novo
+    }
+
+    [Fact]
+    public async Task New_rustdesk_gets_the_server_right_after_installing()
+    {
+        var installer = new FakeInstaller { Pending = "falta" };
+        var result = await new ProgramSetup(installer, new NullLog()).InstallAsync(Program(SetupCatalog.RustDeskId), CancellationToken.None);
+        Assert.Equal((SetupOutcome.Installed, "Instalado. Servidor da WP configurado."), (result.Outcome, result.Message));
+    }
+
+    [Fact]
+    public async Task Server_that_rustdesk_refuses_is_not_reported_as_done()
+    {
+        var installer = new FakeInstaller { Names = { "RustDesk" }, Pending = "falta", FinishError = "o RustDesk não aceitou" };
+        var result = await new ProgramSetup(installer, new NullLog()).InstallAsync(Program(SetupCatalog.RustDeskId), CancellationToken.None);
+        Assert.Equal(SetupOutcome.Incomplete, result.Outcome);
+        Assert.Contains("não aceitou", result.Message);
+    }
+
+    [Theory]
+    [InlineData("rd.exemplo.test\r\n", "rd.exemplo.test", true)]
+    [InlineData("\r\n", "", true)]
+    [InlineData("\r\n", "rd.exemplo.test", false)]
+    [InlineData("rd.exemplo.test.outro.test", "rd.exemplo.test", false)]
+    [InlineData("Installation and administrative privileges required!", "rd.exemplo.test", false)]
+    public void Rustdesk_answer_must_be_exactly_the_expected_value(string output, string expected, bool same) =>
+        Assert.Equal(same, WindowsProgramInstaller.IsOptionValue(output, expected));
+
+    [Fact]
     public async Task Only_programs_of_the_list_can_be_installed() =>
         await Assert.ThrowsAsync<ArgumentException>(() => new ProgramSetup(new FakeInstaller(), new NullLog())
             .InstallAsync(new SetupProgram("Outro.Programa", "Outro", "", ["Outro"]), CancellationToken.None));
@@ -159,6 +204,21 @@ public sealed class TechnicianSetupTests
         public bool Silent { get; init; }
         public string? Error { get; init; }
         public string? Note { get; init; }
+        public string? Pending { get; set; }
+        public string? FinishError { get; init; }
+        public int Finished { get; private set; }
+
+        public Task<string?> PendingSetupAsync(SetupProgram program, CancellationToken cancellationToken) =>
+            Task.FromResult(program.Id == SetupCatalog.RustDeskId ? Pending : null);
+
+        public Task<string> FinishSetupAsync(SetupProgram program, CancellationToken cancellationToken)
+        {
+            if (FinishError is not null)
+                throw new InvalidOperationException(FinishError);
+            Finished++;
+            Pending = null;
+            return Task.FromResult("Servidor da WP configurado.");
+        }
 
         public Task<IReadOnlyList<string>> InstalledNamesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<string>>(Names.ToList());

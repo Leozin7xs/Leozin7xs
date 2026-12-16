@@ -7,14 +7,14 @@ using WPSupportTools.Core.Modules.Technician;
 namespace WPSupportTools.App.Technician;
 
 /// <summary>Uma linha da lista: o programa, se o PC já tem e como foi a instalação.</summary>
-public sealed class SetupRow(SetupProgram program, string? installedAs) : ObservableObject
+public sealed class SetupRow(SetupState state) : ObservableObject
 {
-    private bool _isChecked = installedAs is null;
-    private bool _isInstalled = installedAs is not null;
+    private bool _isChecked = state.InstalledAs is null || state.Pending is not null;
+    private bool _isInstalled = state.InstalledAs is not null && state.Pending is null;
     private bool _failed;
-    private string _result = installedAs is null ? "Falta neste PC" : "Já instalado";
+    private string _result = state.InstalledAs is null ? "Falta neste PC" : state.Pending ?? "Já instalado";
 
-    public SetupProgram Program { get; } = program;
+    public SetupProgram Program { get; } = state.Program;
     public string Name => Program.Name;
     public string Detail => Program.Description;
 
@@ -55,13 +55,13 @@ public sealed class SetupRow(SetupProgram program, string? installedAs) : Observ
     internal void Start()
     {
         Failed = false;
-        Result = "Instalando...";
+        Result = state.InstalledAs is null ? "Instalando..." : "Configurando...";
     }
 
     internal void Show(SetupResult result)
     {
         Result = result.Message;
-        Failed = result.Outcome == SetupOutcome.Failed;
+        Failed = result.Outcome is SetupOutcome.Failed or SetupOutcome.Incomplete;
         if (Failed)
             return;
         IsInstalled = true;
@@ -77,13 +77,15 @@ public sealed class ProgramSetupViewModel : ObservableObject
     private bool _isBusy;
     private bool _isInstalling;
     private bool _hasList;
+    private readonly bool _canCopyRustDesk;
+    private bool _showCopyRustDesk;
     private string _status = "Clique em \"Ver o que falta\". Precisa de internet.";
 
-    /// <param name="rustDesk">Servidor RustDesk da WP; null = esta versão saiu sem ele (o botão de copiar some).</param>
+    /// <param name="rustDesk">Servidor RustDesk da WP; null = esta versão saiu sem ele.</param>
     /// <param name="copy">Põe um texto na área de transferência.</param>
     public ProgramSetupViewModel(IProgramInstaller installer, IAppLog log, RustDeskServer? rustDesk = null, Action<string>? copy = null)
     {
-        CanCopyRustDesk = rustDesk is not null && copy is not null;
+        _canCopyRustDesk = rustDesk is not null && copy is not null;
         CopyRustDeskCommand = new RelayCommand(() =>
         {
             try
@@ -95,7 +97,7 @@ public sealed class ProgramSetupViewModel : ObservableObject
             {
                 Status = "Não deu para copiar agora: outro programa está usando a área de transferência. Tente de novo.";
             }
-        }, () => CanCopyRustDesk && !IsBusy);
+        }, () => ShowCopyRustDesk && !IsBusy);
         _setup = new ProgramSetup(installer, log);
         ReadCommand = new RelayCommand(() => _ = ReadAsync(), () => !IsBusy);
         InstallCommand = new RelayCommand(() => _ = InstallAsync(), () => !IsBusy && Programs.Any(p => p.IsChecked));
@@ -109,7 +111,12 @@ public sealed class ProgramSetupViewModel : ObservableObject
     public ICommand StopCommand { get; }
     public ICommand CopyRustDeskCommand { get; }
 
-    public bool CanCopyRustDesk { get; }
+    /// <summary>Saída de emergência: o app configura o RustDesk sozinho; copiar só aparece se ele não aceitar.</summary>
+    public bool ShowCopyRustDesk
+    {
+        get => _showCopyRustDesk;
+        private set => SetProperty(ref _showCopyRustDesk, value);
+    }
 
     public bool IsBusy
     {
@@ -171,11 +178,11 @@ public sealed class ProgramSetupViewModel : ObservableObject
         {
             var programs = await _setup.ReadAsync(CancellationToken.None);
             Programs.Clear();
-            foreach (var (program, installedAs) in programs)
-                Programs.Add(new SetupRow(program, installedAs));
+            foreach (var program in programs)
+                Programs.Add(new SetupRow(program));
             HasList = true;
             var missing = Programs.Count(p => !p.IsInstalled);
-            Status = missing == 0 ? "Este PC já tem todos os programas da lista." : $"Faltam {missing}, já marcados. Desmarque o que não quiser.";
+            Status = missing == 0 ? "Este PC já tem todos os programas da lista." : $"{missing} para instalar ou configurar, já marcados. Desmarque o que não quiser.";
         }
         catch (Exception ex)
         {
@@ -206,12 +213,15 @@ public sealed class ProgramSetupViewModel : ObservableObject
                 done++;
                 Status = $"Instalando {done} de {rows.Count}: {row.Name}. Pode levar alguns minutos.";
                 row.Start();
-                row.Show(await _setup.InstallAsync(row.Program, CancellationToken.None));
+                var result = await _setup.InstallAsync(row.Program, CancellationToken.None);
+                row.Show(result);
+                if (row.Program.Id == SetupCatalog.RustDeskId)
+                    ShowCopyRustDesk = _canCopyRustDesk && result.Outcome == SetupOutcome.Incomplete;
             }
             var failed = rows.Count(r => r.Failed);
             var installed = rows.Count(r => r.IsInstalled);
             Status = (_stopRequested && done < rows.Count ? "Parado. " : "") +
-                     (failed == 0 ? $"{installed} programa(s) instalado(s)." : $"{installed} instalado(s); {failed} com problema, veja o motivo ao lado.");
+                     (failed == 0 ? $"{installed} programa(s) pronto(s)." : $"{installed} pronto(s); {failed} com problema, veja o motivo ao lado.");
         }
         finally
         {

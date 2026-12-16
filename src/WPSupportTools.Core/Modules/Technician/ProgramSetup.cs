@@ -94,7 +94,12 @@ public sealed record RustDeskServer(
     }
 }
 
-public enum SetupOutcome { Installed, AlreadyInstalled, Failed }
+/// <summary>Incomplete = o programa está no PC, mas a configuração da WP não entrou.</summary>
+public enum SetupOutcome { Installed, AlreadyInstalled, Incomplete, Failed }
+
+/// <param name="InstalledAs">Nome com que já está instalado; null = falta.</param>
+/// <param name="Pending">Já instalado, mas com algo da WP por configurar (ex.: RustDesk sem o servidor); null = nada.</param>
+public sealed record SetupState(SetupProgram Program, string? InstalledAs, string? Pending);
 
 public sealed record SetupResult(SetupProgram Program, SetupOutcome Outcome, string Message);
 
@@ -106,16 +111,41 @@ public interface IProgramInstaller
 
     /// <summary>Instala e espera terminar. Lança exceção com o motivo se não der. Devolve um aviso, se houver.</summary>
     Task<string?> InstallAsync(SetupProgram program, CancellationToken cancellationToken);
+
+    /// <summary>O que falta configurar num programa já instalado; null = nada. Só lê.</summary>
+    Task<string?> PendingSetupAsync(SetupProgram program, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+    /// <summary>Configura o que <see cref="PendingSetupAsync"/> apontou. Devolve o que fez; exceção com o motivo se não der.</summary>
+    Task<string> FinishSetupAsync(SetupProgram program, CancellationToken cancellationToken) => Task.FromResult("");
 }
 
 /// <summary>Instala os programas marcados, um por vez, e confere se entraram mesmo.</summary>
 public sealed class ProgramSetup(IProgramInstaller installer, IAppLog log)
 {
-    /// <summary>Programa da lista → nome com que já está instalado (null = falta).</summary>
-    public async Task<IReadOnlyList<(SetupProgram Program, string? InstalledAs)>> ReadAsync(CancellationToken cancellationToken)
+    /// <summary>A lista da WP, com o que este PC já tem e o que falta configurar.</summary>
+    public async Task<IReadOnlyList<SetupState>> ReadAsync(CancellationToken cancellationToken)
     {
         var installed = await installer.InstalledNamesAsync(cancellationToken);
-        return SetupCatalog.Programs.Select(p => (p, SetupCatalog.InstalledNameOf(p, installed))).ToList();
+        var list = new List<SetupState>();
+        foreach (var program in SetupCatalog.Programs)
+        {
+            var name = SetupCatalog.InstalledNameOf(program, installed);
+            list.Add(new SetupState(program, name, name is null ? null : await PendingAsync(program, cancellationToken)));
+        }
+        return list;
+    }
+
+    private async Task<string?> PendingAsync(SetupProgram program, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await installer.PendingSetupAsync(program, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            log.Write(LogLevel.Warning, $"Instalar programas: não deu para conferir a configuração de {program.Name}: {ex.Message}");
+            return "Instalado, mas não deu para conferir a configuração";
+        }
     }
 
     public async Task<SetupResult> InstallAsync(SetupProgram program, CancellationToken cancellationToken)
@@ -128,15 +158,14 @@ public sealed class ProgramSetup(IProgramInstaller installer, IAppLog log)
         {
             if (SetupCatalog.InstalledNameOf(program, await installer.InstalledNamesAsync(cancellationToken)) is not null)
             {
-                result = new SetupResult(program, SetupOutcome.AlreadyInstalled, "Já estava instalado.");
+                result = await FinishAsync(program, SetupOutcome.AlreadyInstalled, "Já estava instalado.", cancellationToken);
             }
             else
             {
                 var note = await installer.InstallAsync(program, cancellationToken);
                 var present = SetupCatalog.InstalledNameOf(program, await installer.InstalledNamesAsync(cancellationToken)) is not null;
                 result = !present ? new SetupResult(program, SetupOutcome.Failed, "O instalador terminou, mas o programa não apareceu no PC.")
-                    : note is null ? new SetupResult(program, SetupOutcome.Installed, "Instalado.")
-                    : new SetupResult(program, SetupOutcome.Installed, $"Instalado. {note}");
+                    : await FinishAsync(program, SetupOutcome.Installed, note is null ? "Instalado." : $"Instalado. {note}", cancellationToken);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -144,7 +173,23 @@ public sealed class ProgramSetup(IProgramInstaller installer, IAppLog log)
             result = new SetupResult(program, SetupOutcome.Failed, $"Não foi possível instalar: {ex.Message}");
         }
 
-        log.Write(result.Outcome == SetupOutcome.Failed ? LogLevel.Warning : LogLevel.Info, $"Instalar programas: {program.Name}: {result.Message}");
+        log.Write(result.Outcome is SetupOutcome.Failed or SetupOutcome.Incomplete ? LogLevel.Warning : LogLevel.Info,
+            $"Instalar programas: {program.Name}: {result.Message}");
         return result;
+    }
+
+    /// <summary>O programa está no PC: configura o que faltar, sem o técnico precisar fazer nada à mão.</summary>
+    private async Task<SetupResult> FinishAsync(SetupProgram program, SetupOutcome outcome, string message, CancellationToken cancellationToken)
+    {
+        if (await PendingAsync(program, cancellationToken) is null)
+            return new SetupResult(program, outcome, message);
+        try
+        {
+            return new SetupResult(program, outcome, $"{message} {await installer.FinishSetupAsync(program, cancellationToken)}".Trim());
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new SetupResult(program, SetupOutcome.Incomplete, $"{message} Mas faltou configurar: {ex.Message}");
+        }
     }
 }

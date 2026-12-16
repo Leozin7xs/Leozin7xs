@@ -6,26 +6,17 @@ using WPSupportTools.Core.Modules.Printing.Labels;
 
 namespace WPSupportTools.Core.Platform;
 
-/// <summary>Impressora USB conectada que o Windows deixou marcada como "Usar impressora offline".</summary>
-public interface IPrinterOnline
-{
-    /// <returns>Nomes das que voltaram para online agora.</returns>
-    IReadOnlyList<string> FixFalseOffline();
-}
-
 /// <summary>
 /// Ajustes do Windows que deixam a comunicação com a impressora estável. Feitos pelo serviço (conta de sistema).
 /// Cada um só vale quando o PC tem o caso (impressora USB, impressora compartilhada), e o log diz o que mudou.
 /// </summary>
-public sealed class WindowsPrinterStability(IAppLog log) : IPrinterOnline
+public sealed class WindowsPrinterStability(IAppLog log)
 {
     // powercfg: "Configurações USB" → "Configuração da suspensão seletiva USB".
     private const string UsbSettings = "2a737441-1930-4402-8d77-b2bebba308a3";
     private const string UsbSelectiveSuspend = "48e6b7a6-50f5-4782-a5d4-53bb8f07e226";
 
     private static readonly string[] PrinterUsbServices = ["usbhub", "usbhub3", "usbprint"];
-
-    private readonly HashSet<string> _offlineBefore = new(StringComparer.OrdinalIgnoreCase);
 
     public void Apply()
     {
@@ -83,38 +74,6 @@ public sealed class WindowsPrinterStability(IAppLog log) : IPrinterOnline
         using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_Printer WHERE Shared = TRUE AND Local = TRUE");
         using var found = searcher.Get();
         return found.Count > 0;
-    }
-
-    /// <summary>
-    /// Só impressoras deste PC, em porta USB com o aparelho conectado, e só na segunda conferência seguida: ao religar,
-    /// o próprio Windows costuma tirar o "offline" em segundos.
-    /// </summary>
-    public IReadOnlyList<string> FixFalseOffline()
-    {
-        var ports = WmiPrinterCatalog.UsbPorts();
-        var now = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var fixedPrinters = new List<string>();
-        using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_Printer WHERE WorkOffline = TRUE AND Local = TRUE");
-        using var found = searcher.Get();
-        foreach (var item in found.Cast<ManagementObject>())
-        {
-            using (item)
-            {
-                if (item["Name"] is not string name || item["PortName"] is not string port || !ports.TryGetValue(port, out var linked) || !linked)
-                    continue;
-                if (!_offlineBefore.Contains(name))
-                {
-                    now.Add(name);
-                    continue;
-                }
-                item["WorkOffline"] = false;
-                item.Put();
-                fixedPrinters.Add(name);
-            }
-        }
-        _offlineBefore.Clear();
-        _offlineBefore.UnionWith(now);
-        return fixedPrinters;
     }
 
     private static void PowerCfg(params string[] arguments)
