@@ -187,7 +187,8 @@ public sealed class MainViewModel : ObservableObject
         var fromInstallDir = Installer.IsRunningFromInstallDirectory();
         CanInstall = !(installed && fromInstallDir);
         InstallStatus = installed && fromInstallDir
-            ? (Installer.IsServiceRunning() ? " · instalado, atualização automática" : " · instalado (serviço parado)")
+            ? (Installer.IsServiceRunning() ? " · instalado, atualização automática" : " · instalado (serviço parado)") +
+              $" · PC {MachineId.ShortCode(MachineId.Current)}"   // o mesmo código do painel
             : "";
     }
 

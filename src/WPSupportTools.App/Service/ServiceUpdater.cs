@@ -5,6 +5,7 @@ using System.Net.Http;
 using WPSupportTools.Core;
 using WPSupportTools.Core.Logging;
 using WPSupportTools.Core.Service;
+using WPSupportTools.Core.Telemetry;
 using WPSupportTools.Core.Updates;
 
 namespace WPSupportTools.App.Service;
@@ -19,7 +20,7 @@ namespace WPSupportTools.App.Service;
 /// </list>
 /// Só funciona no programa instalado em Program Files e com a chave pública embutida pela compilação oficial.
 /// </summary>
-internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
+internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, SignalReporter signal)
 {
     private const int MaxRedirects = 5;
     private bool _warnedNoKey;
@@ -31,14 +32,20 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
             await Task.Delay(UpdateConstants.FirstCheckDelay, cancellationToken);
             while (!cancellationToken.IsCancellationRequested)
             {
+                UpdateCheck? check;
                 try
                 {
-                    await CheckOnceAsync(cancellationToken);
+                    check = await CheckOnceAsync(cancellationToken);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                // Tempo esgotado no download também é OperationCanceledException: só para se o serviço estiver parando.
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
                     log.Write(LogLevel.Warning, $"Atualização: {ex.GetType().Name}: {ex.Message}");
+                    check = new UpdateCheck(UpdateOutcome.Failed, ex.Message);
                 }
+
+                if (check is not null)
+                    await signal.ReportAsync(check, cancellationToken);
 
                 await Task.Delay(UpdateConstants.CheckInterval, cancellationToken);
             }
@@ -66,12 +73,13 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
         }
     }
 
-    private async Task CheckOnceAsync(CancellationToken cancellationToken)
+    /// <returns>Como ficou, para o painel; null fora do programa instalado.</returns>
+    private async Task<UpdateCheck?> CheckOnceAsync(CancellationToken cancellationToken)
     {
         var current = Environment.ProcessPath ?? "";
         if (!string.Equals(Path.GetFullPath(current), Path.GetFullPath(ServiceConstants.InstalledExecutable),
                 StringComparison.OrdinalIgnoreCase))
-            return;
+            return null;
 
         var publicKey = UpdateConstants.PublicKeyXml(typeof(Program).Assembly);
         if (publicKey is null)
@@ -79,7 +87,7 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
             if (!_warnedNoKey)
                 log.Write(LogLevel.Warning, "Atualização automática desligada: esta versão não tem a chave de atualização.");
             _warnedNoKey = true;
-            return;
+            return new UpdateCheck(UpdateOutcome.Disabled);
         }
 
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
@@ -90,28 +98,28 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
 
         var manifestBytes = await DownloadAsync(http, UpdateConstants.ManifestUrl, 64 * 1024, cancellationToken);
         if (manifestBytes is null)
-            return;   // ainda não há versão publicada para as unidades
+            return new UpdateCheck(UpdateOutcome.NothingPublished);   // ainda não há versão publicada para as unidades
 
         var manifest = UpdateManifest.TryParse(System.Text.Encoding.UTF8.GetString(manifestBytes));
         if (manifest is null)
         {
             log.Write(LogLevel.Warning, "Atualização: latest.json inválido; ignorado.");
-            return;
+            return new UpdateCheck(UpdateOutcome.Failed, "latest.json inválido");
         }
 
         if (!UpdateVerifier.IsNewer(manifest.Version, AppInfo.Version))
-            return;
+            return new UpdateCheck(UpdateOutcome.UpToDate);
 
         if (!UpdateVerifier.SignatureIsValid(manifest, publicKey))
         {
             log.Write(LogLevel.Error, $"Atualização {manifest.Version} recusada: assinatura inválida.");
-            return;
+            return new UpdateCheck(UpdateOutcome.Failed, $"{manifest.Version}: assinatura inválida");
         }
 
         if (manifest.Size > UpdateConstants.MaxExecutableSize)
         {
             log.Write(LogLevel.Error, $"Atualização {manifest.Version} recusada: arquivo grande demais.");
-            return;
+            return new UpdateCheck(UpdateOutcome.Failed, $"{manifest.Version}: arquivo grande demais");
         }
 
         log.Write(LogLevel.Info, $"Baixando atualização {AppInfo.Version} → {manifest.Version}.");
@@ -119,7 +127,7 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
         if (exe is null || !UpdateVerifier.FileMatches(manifest, exe))
         {
             log.Write(LogLevel.Error, $"Atualização {manifest.Version} recusada: arquivo baixado não confere com o publicado.");
-            return;
+            return new UpdateCheck(UpdateOutcome.Failed, $"{manifest.Version}: arquivo baixado não confere");
         }
 
         var newPath = current + ".new";
@@ -131,7 +139,7 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
         {
             File.Delete(newPath);
             log.Write(LogLevel.Error, $"Atualização recusada: o arquivo é da versão {fileVersion}, esperado {manifest.Version}.");
-            return;
+            return new UpdateCheck(UpdateOutcome.Failed, $"{manifest.Version}: o arquivo é da versão {fileVersion}");
         }
 
         // Nunca troca no meio de uma manutenção. Não libera depois: o processo será reiniciado.
@@ -155,6 +163,7 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance)
 
         // O Windows reinicia o serviço (configurado na instalação), já com o arquivo novo.
         Environment.Exit(1);
+        return null;
     }
 
     /// <summary>Baixa seguindo redirecionamentos só para endereços permitidos. Null se não existir (404).</summary>

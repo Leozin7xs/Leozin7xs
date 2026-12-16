@@ -4,6 +4,7 @@ using WPSupportTools.Core.Logging;
 using WPSupportTools.Core.Modules.Printing.Watch;
 using WPSupportTools.Core.Platform;
 using WPSupportTools.Core.Service;
+using WPSupportTools.Core.Telemetry;
 
 namespace WPSupportTools.App.Service;
 
@@ -40,7 +41,7 @@ internal sealed class SupportService : ServiceBase
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         _pipeServer = Task.Run(() => new ServicePipeServer(_log, _maintenance).RunAsync(token), token);
-        _updater = Task.Run(() => new ServiceUpdater(_log, _maintenance).RunAsync(token), token);
+        _updater = Task.Run(() => new ServiceUpdater(_log, _maintenance, SignalReporter.CreateDefault(_log)).RunAsync(token), token);
         _watchdog = Task.Run(() => WatchPrintersAsync(token), token);
     }
 

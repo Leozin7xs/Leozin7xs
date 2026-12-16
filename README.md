@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.0):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.1):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -364,6 +364,12 @@ economia de energia do USB; com impressora compartilhada, o PC não dorme sozinh
 A cada entrada no Windows (`--ajustes-impressoras`, registrado na chave Run do computador) e ao abrir o app, para o
 usuário: **gráficos de todas as Zebras em None** (`ZebraGraphicsKeeper`, só os gráficos) e a impressora padrão deixa de
 mudar sozinha ("Permitir que o Windows gerencie minha impressora padrão" desligado).
+
+## Versão de cada PC no painel (serviço, v0.9.1)
+
+Depois de cada procura por atualização o serviço avisa o painel (`ComputerSignal`, tabela `sinais`): versão, unidade e
+como foi a procura. Vai ao ligar, quando algo muda e uma vez por dia; sem nome de computador nem de pessoa. O rodapé do
+app instalado mostra o código do PC ("PC 3F9A1C"), o mesmo do painel, para achar o computador certo.
 
 ## Elevação de privilégios (serviço ou UAC)
 

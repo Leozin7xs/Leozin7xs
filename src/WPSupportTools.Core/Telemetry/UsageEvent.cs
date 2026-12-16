@@ -42,6 +42,9 @@ public static class MachineId
 {
     public static string Current { get; } = Compute();
 
+    /// <summary>Código curto, igual no rodapé do app e no painel: serve para achar o computador certo na unidade.</summary>
+    public static string ShortCode(string pcId) => pcId.Length >= 6 ? pcId[..6].ToUpperInvariant() : pcId;
+
     public static string FromMachineGuid(string machineGuid) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("wpst:" + machineGuid.Trim().ToLowerInvariant())))[..16];
 
