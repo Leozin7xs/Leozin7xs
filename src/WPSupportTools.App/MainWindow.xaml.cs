@@ -14,6 +14,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _viewModel = viewModel;
         viewModel.RequestClose += (_, _) => Close();
+        PreviewMouseMove += (_, _) => viewModel.LastInput = DateTime.Now;
+        PreviewKeyDown += (_, _) => viewModel.LastInput = DateTime.Now;
 
         // Na tela da licença, o cursor já fica no campo para digitar.
         viewModel.PropertyChanged += (_, e) =>

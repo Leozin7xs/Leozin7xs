@@ -39,10 +39,7 @@ internal static class Installer
             // Se uma cópia antiga estiver aberta, ela pode ser renomeada (não sobrescrita).
             if (File.Exists(target))
             {
-                var old = target + ".old";
-                if (File.Exists(old))
-                    File.Delete(old);
-                File.Move(target, old);
+                File.Move(target, Core.Updates.UpdateHandover.AsidePath(target));
             }
 
             File.Copy(source, target);

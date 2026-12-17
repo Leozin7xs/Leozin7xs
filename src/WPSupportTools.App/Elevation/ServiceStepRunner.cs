@@ -56,6 +56,7 @@ internal sealed class ElevatedRunnerSelector(IAppLog log) : IElevatedStepRunner
         MaintenanceSequence sequence, IReadOnlyList<int> stepIndices, IReadOnlyDictionary<string, string> state,
         IRunEventSink sink, CancellationToken cancellationToken)
     {
+        await WaitForServiceAfterUpdateAsync(cancellationToken);
         if (Service.Installer.IsServiceRunning())
         {
             var results = await _service.TryRunAsync(sequence, stepIndices, state, sink, cancellationToken);
@@ -65,5 +66,17 @@ internal sealed class ElevatedRunnerSelector(IAppLog log) : IElevatedStepRunner
         }
 
         return await _uac.RunAsync(sequence, stepIndices, state, sink, cancellationToken);
+    }
+
+    /// <summary>
+    /// Ao se atualizar, o serviço leva alguns segundos para voltar: espera, em vez de pedir a senha de administrador.
+    /// A pasta do programa muda no instante da troca.
+    /// </summary>
+    private static async Task WaitForServiceAfterUpdateAsync(CancellationToken cancellationToken)
+    {
+        var until = DateTime.Now.AddSeconds(20);
+        while (DateTime.Now < until && !Service.Installer.IsServiceRunning() && Service.Installer.IsServiceInstalled() &&
+               DateTime.Now - Directory.GetLastWriteTime(ServiceConstants.InstallDirectory) < TimeSpan.FromMinutes(1))
+            await Task.Delay(500, cancellationToken);
     }
 }

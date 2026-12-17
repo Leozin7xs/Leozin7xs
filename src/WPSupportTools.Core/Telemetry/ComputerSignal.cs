@@ -9,6 +9,8 @@ public enum UpdateOutcome
 {
     /// <summary>A versão instalada é a liberada para as unidades (ou mais nova).</summary>
     UpToDate,
+    /// <summary>A versão nova já foi baixada e espera a janela do programa fechar.</summary>
+    WaitingToClose,
     /// <summary>Ainda não há versão liberada para as unidades.</summary>
     NothingPublished,
     /// <summary>Há versão nova, mas não deu para instalar (sem internet, arquivo que não confere...).</summary>
@@ -37,7 +39,8 @@ public sealed record ComputerSignal(
 
     public static string NameOf(UpdateOutcome outcome) => outcome switch
     {
-        UpdateOutcome.UpToDate => "em_dia",
+        // "em_dia" = a procura correu bem; se o PC está atrasado, o painel vê pela versão.
+        UpdateOutcome.UpToDate or UpdateOutcome.WaitingToClose => "em_dia",
         UpdateOutcome.NothingPublished => "sem_versao",
         UpdateOutcome.Disabled => "desligada",
         _ => "erro",

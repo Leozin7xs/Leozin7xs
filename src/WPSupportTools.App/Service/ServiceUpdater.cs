@@ -16,14 +16,19 @@ namespace WPSupportTools.App.Service;
 ///   <item>Consulta o latest.json da versão aprovada para as unidades (só leitura; nada é enviado).</item>
 ///   <item>Se for mais nova, confere a assinatura da WP antes de baixar.</item>
 ///   <item>Baixa o .exe e confere tamanho, SHA-256 e versão do arquivo.</item>
-///   <item>Espera não haver manutenção em andamento, troca o arquivo e reinicia o serviço.</item>
+///   <item>Espera a janela do programa fechar (ela mostra o aviso de atualização) e não haver manutenção em andamento,
+///         troca o arquivo e reinicia o serviço.</item>
 /// </list>
 /// Só funciona no programa instalado em Program Files e com a chave pública embutida pela compilação oficial.
 /// </summary>
 internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, SignalReporter signal)
 {
     private const int MaxRedirects = 5;
+    private static readonly TimeSpan MaxSilence = TimeSpan.FromMinutes(1);
     private bool _warnedNoKey;
+    private int _failures;
+    /// <summary>SHA-256 da versão que já está baixada e conferida ao lado do programa.</summary>
+    private string? _stagedSha;
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -47,7 +52,15 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, Sig
                 if (check is not null)
                     await signal.ReportAsync(check, cancellationToken);
 
-                await Task.Delay(UpdateConstants.CheckInterval, cancellationToken);
+                // Mesmo que esta consulta tenha falhado (sem internet), a versão já baixada pode entrar.
+                if (_stagedSha is not null)
+                {
+                    await ReplaceWhenClosedAsync(UpdateConstants.CheckInterval, cancellationToken);
+                    if (_stagedSha is not null)
+                        continue;   // ainda aberta: confere se já saiu outra versão e volta a esperar
+                }
+                _failures = check is { Outcome: UpdateOutcome.Failed or UpdateOutcome.WaitingToClose } ? _failures + 1 : 0;
+                await Task.Delay(UpdateConstants.NextCheck(_failures), cancellationToken);
             }
         }
         catch (OperationCanceledException)
@@ -59,12 +72,11 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, Sig
     /// <summary>Apaga o executável antigo deixado pela última atualização.</summary>
     public static void RemoveLeftovers(IAppLog log)
     {
-        foreach (var leftover in new[] { ServiceConstants.InstalledExecutable + ".old", ServiceConstants.InstalledExecutable + ".new" })
+        foreach (var leftover in UpdateHandover.Leftovers(ServiceConstants.InstalledExecutable))
         {
             try
             {
-                if (File.Exists(leftover))
-                    File.Delete(leftover);
+                File.Delete(leftover);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -108,7 +120,14 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, Sig
         }
 
         if (!UpdateVerifier.IsNewer(manifest.Version, AppInfo.Version))
+        {
+            if (_stagedSha is not null)
+            {
+                _stagedSha = null;   // a publicação voltou atrás antes da troca
+                File.Delete(UpdateHandover.StagedFile(current));
+            }
             return new UpdateCheck(UpdateOutcome.UpToDate);
+        }
 
         if (!UpdateVerifier.SignatureIsValid(manifest, publicKey))
         {
@@ -122,6 +141,11 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, Sig
             return new UpdateCheck(UpdateOutcome.Failed, $"{manifest.Version}: arquivo grande demais");
         }
 
+        var waiting = new UpdateCheck(UpdateOutcome.WaitingToClose, $"{manifest.Version} baixada: entra quando fecharem o programa");
+        var stagedPath = UpdateHandover.StagedFile(current);
+        if (_stagedSha == manifest.Sha256 && File.Exists(stagedPath))
+            return waiting;
+
         log.Write(LogLevel.Info, $"Baixando atualização {AppInfo.Version} → {manifest.Version}.");
         var exe = await DownloadAsync(http, UpdateConstants.ExecutableUrl, manifest.Size, cancellationToken);
         if (exe is null || !UpdateVerifier.FileMatches(manifest, exe))
@@ -130,8 +154,8 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, Sig
             return new UpdateCheck(UpdateOutcome.Failed, $"{manifest.Version}: arquivo baixado não confere");
         }
 
-        var newPath = current + ".new";
-        var oldPath = current + ".old";
+        // Com outro nome até estar conferido: a janela já avisa quando vê o arquivo ".new".
+        var newPath = current + ".part";
         await File.WriteAllBytesAsync(newPath, exe, cancellationToken);
 
         var fileVersion = FileVersionInfo.GetVersionInfo(newPath).FileVersion ?? "";
@@ -142,28 +166,59 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, Sig
             return new UpdateCheck(UpdateOutcome.Failed, $"{manifest.Version}: o arquivo é da versão {fileVersion}");
         }
 
-        // Nunca troca no meio de uma manutenção. Não libera depois: o processo será reiniciado.
-        await maintenance.WaitAsync(cancellationToken);
+        File.Move(newPath, stagedPath, overwrite: true);
+        _stagedSha = manifest.Sha256;
+        log.Write(LogLevel.Info, $"Versão {manifest.Version} baixada e conferida; entra quando o programa for fechado.");
+        return waiting;
+    }
+
+    /// <summary>Troca assim que nenhuma janela estiver em uso; desiste depois de <paramref name="limit"/>.</summary>
+    private async Task ReplaceWhenClosedAsync(TimeSpan limit, CancellationToken cancellationToken)
+    {
+        var current = ServiceConstants.InstalledExecutable;
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < limit && _stagedSha is not null)
+        {
+            if (!UpdateHandover.IsInUse(current))
+            {
+                // Nunca troca no meio de uma manutenção.
+                await maintenance.WaitAsync(cancellationToken);
+                try
+                {
+                    if (!UpdateHandover.IsInUse(current))
+                        Replace(current);
+                }
+                finally
+                {
+                    maintenance.Release();
+                }
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+    }
+
+    /// <summary>Troca o arquivo e encerra o processo; só volta se não conseguiu trocar.</summary>
+    private void Replace(string current)
+    {
+        var oldPath = UpdateHandover.AsidePath(current);
         try
         {
-            if (File.Exists(oldPath))
-                File.Delete(oldPath);
             File.Move(current, oldPath);      // permitido com o programa em execução
-            File.Move(newPath, current);
+            File.Move(UpdateHandover.StagedFile(current), current);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             if (!File.Exists(current) && File.Exists(oldPath))
                 File.Move(oldPath, current);
-            maintenance.Release();
-            throw;
+            _stagedSha = null;
+            log.Write(LogLevel.Warning, $"Atualização: não deu para trocar o arquivo agora ({ex.Message}).");
+            return;
         }
 
-        log.Write(LogLevel.Info, $"Atualizado para a versão {manifest.Version}. Reiniciando o serviço.");
+        log.Write(LogLevel.Info, "Programa atualizado. Reiniciando o serviço.");
 
         // O Windows reinicia o serviço (configurado na instalação), já com o arquivo novo.
         Environment.Exit(1);
-        return null;
     }
 
     /// <summary>Baixa seguindo redirecionamentos só para endereços permitidos. Null se não existir (404).</summary>
@@ -196,11 +251,19 @@ internal sealed class ServiceUpdater(IAppLog log, SemaphoreSlim maintenance, Sig
             using var buffer = new MemoryStream();
             var chunk = new byte[81920];
             int read;
-            while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+            var clock = Stopwatch.StartNew();
+            // O Timeout do HttpClient não vale para o conteúdo: sem isto, uma conexão travada prenderia a atualização.
+            using var stalled = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            stalled.CancelAfter(MaxSilence);
+            while ((read = await stream.ReadAsync(chunk, stalled.Token)) > 0)
             {
+                stalled.CancelAfter(MaxSilence);
                 if (buffer.Length + read > maxBytes)
                     throw new InvalidOperationException("Arquivo maior que o esperado.");
                 buffer.Write(chunk, 0, read);
+                var early = TimeSpan.FromSeconds((double)buffer.Length / UpdateConstants.MaxDownloadSpeed) - clock.Elapsed;
+                if (early > TimeSpan.FromMilliseconds(50))
+                    await Task.Delay(early, ct);
             }
 
             return buffer.ToArray();

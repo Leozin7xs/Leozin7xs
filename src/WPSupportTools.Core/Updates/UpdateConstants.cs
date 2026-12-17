@@ -16,7 +16,15 @@ public static class UpdateConstants
         (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
          uri.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase));
 
-    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
+    /// <summary>A consulta é um arquivo de menos de 1 KB: a unidade vê o aviso poucos minutos depois da publicação.</summary>
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(10);
+
+    /// <summary>Depois de erros seguidos, espera cada vez mais (10 min, 20, 40...), para não baixar à toa.</summary>
+    public static TimeSpan NextCheck(int failuresInARow) =>
+        CheckInterval * Math.Min(Math.Pow(2, Math.Max(0, failuresInARow - 1)), 36);   // no máximo 6 h
+
+    /// <summary>Velocidade máxima do download (bytes por segundo): não ocupa a internet da unidade.</summary>
+    public const int MaxDownloadSpeed = 1024 * 1024;
     public static readonly TimeSpan FirstCheckDelay = TimeSpan.FromMinutes(1);
     public const long MaxExecutableSize = 200L * 1024 * 1024;
 

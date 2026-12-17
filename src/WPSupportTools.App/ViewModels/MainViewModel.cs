@@ -4,12 +4,15 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using WPSupportTools.Core.Execution;
 using WPSupportTools.Core.Logging;
 using WPSupportTools.Core.Modules;
 using WPSupportTools.Core.Procedures;
 using WPSupportTools.Core;
 using WPSupportTools.Core.Telemetry;
+using WPSupportTools.Core.Service;
+using WPSupportTools.Core.Updates;
 using WPSupportTools.App.Service;
 using WPSupportTools.App.Elevation;
 
@@ -74,6 +77,7 @@ public sealed class MainViewModel : ObservableObject
         ConfirmInputCommand = new RelayCommand(ConfirmInput, () => !IsBusy);
         RunAgainCommand = new RelayCommand(() => { if (CurrentAction is { } action) _ = RunAsync(action); }, () => !IsBusy);
         RestartCommand = new RelayCommand(RestartComputer, () => !IsBusy);
+        UpdateCommand = new RelayCommand(() => _ = UpdateAsync(minimized: false), () => !IsBusy && !IsUpdating);
         TechnicianCommand = new RelayCommand(() => _ = OpenTechnicianAreaAsync(), () => !IsBusy && !_openingTechnician);
         RefreshInstallState();
 
@@ -238,6 +242,88 @@ public sealed class MainViewModel : ObservableObject
         {
             ((App)Application.Current).OpenInstalledAndExit();
         }
+    }
+
+    // ---------------- Atualização ----------------
+
+    private static readonly TimeSpan UpdateTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan IdleBeforeUpdating = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan RetryUpdateAfter = TimeSpan.FromMinutes(10);
+
+    private readonly UpdateHandover.FileStamp? _opened = UpdateHandover.StampOf(ServiceConstants.InstalledExecutable);
+    private DispatcherTimer? _updateTimer;
+    private DateTime _noUpdateBefore;
+    private bool _hasUpdate;
+    private bool _isUpdating;
+
+    /// <summary>Última vez que alguém mexeu na janela.</summary>
+    public DateTime LastInput { get; set; } = DateTime.Now;
+
+    /// <summary>O serviço já baixou uma versão nova: mostra o aviso.</summary>
+    public bool HasUpdate
+    {
+        get => _hasUpdate;
+        internal set => SetProperty(ref _hasUpdate, value);
+    }
+
+    /// <summary>Cobre a janela enquanto o serviço troca o programa (poucos segundos).</summary>
+    public bool IsUpdating
+    {
+        get => _isUpdating;
+        internal set
+        {
+            if (SetProperty(ref _isUpdating, value))
+                CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public ICommand UpdateCommand { get; }
+
+    /// <summary>Se já há versão nova ao abrir, atualiza na hora; depois, só avisa.</summary>
+    public void WatchForUpdates()
+    {
+        if (!Installer.IsRunningFromInstallDirectory())
+            return;
+        if (IsUpdateReady())
+            _ = UpdateAsync(minimized: false);
+
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _updateTimer.Tick += (_, _) =>
+        {
+            if (IsUpdating)
+                return;
+            RefreshInstallState();
+            HasUpdate = DateTime.Now >= _noUpdateBefore && IsUpdateReady();
+            // Janela esquecida aberta: atualiza sozinha, para o PC não ficar para trás.
+            if (HasUpdate && !IsBusy && CurrentScreen == Screen.Home && DateTime.Now - LastInput > IdleBeforeUpdating)
+                _ = UpdateAsync(minimized: true);
+        };
+        _updateTimer.Start();
+    }
+
+    private bool IsUpdateReady() =>
+        Installer.IsServiceRunning() && UpdateHandover.IsReady(ServiceConstants.InstalledExecutable, AppInfo.Version, _opened);
+
+    private async Task UpdateAsync(bool minimized)
+    {
+        IsUpdating = true;
+        try
+        {
+            _log.Write(LogLevel.Info, "Atualização: esperando o serviço trocar o programa.");
+            if (await UpdateHandover.LetReplaceAsync(ServiceConstants.InstalledExecutable, _opened, UpdateTimeout))
+            {
+                ((App)Application.Current).OpenUpdatedAndExit(minimized);
+                return;
+            }
+            _log.Write(LogLevel.Warning, "Atualização: o serviço não trocou o programa a tempo; segue nesta versão por enquanto.");
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            _log.Write(LogLevel.Warning, $"Atualização: {ex.GetType().Name}: {ex.Message}");
+        }
+        _noUpdateBefore = DateTime.Now + RetryUpdateAfter;
+        HasUpdate = false;
+        IsUpdating = false;
     }
 
     // ---------------- Área do técnico ----------------

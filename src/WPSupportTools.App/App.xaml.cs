@@ -22,6 +22,9 @@ public partial class App : Application
     /// <summary>Ajustes silenciosos das impressoras do usuário, a cada entrada no Windows.</summary>
     internal const string PrinterSettingsArgument = "--ajustes-impressoras";
 
+    /// <summary>Reaberto sozinho depois de se atualizar com ninguém usando: não aparece na frente do trabalho.</summary>
+    internal const string MinimizedArgument = "--minimizado";
+
     private Mutex? _singleInstance;
     private IAppLog? _log;
 
@@ -118,8 +121,30 @@ public partial class App : Application
             UsageReporter.CreateDefault(_log), UnitStore.Default);
         var window = new MainWindow(viewModel);
         window.Closed += (_, _) => Shutdown();
+        if (e.Args is [MinimizedArgument])
+        {
+            window.ShowActivated = false;
+            window.WindowState = WindowState.Minimized;
+        }
         window.Show();
+        viewModel.WatchForUpdates();
         _ = Task.Run(() => PrinterUserSettings.Apply(PlatformServices.Windows, _log));
+    }
+
+    /// <summary>
+    /// O serviço já trocou o programa: abre o novo. Encerra o processo direto, porque ler qualquer outra biblioteca do
+    /// arquivo trocado falharia (ver <see cref="Core.Updates.UpdateHandover"/>).
+    /// </summary>
+    public void OpenUpdatedAndExit(bool minimized)
+    {
+        _singleInstance?.Dispose();
+        _singleInstance = null;
+        Process.Start(new ProcessStartInfo(ServiceConstants.InstalledExecutable)
+        {
+            UseShellExecute = true,
+            Arguments = minimized ? MinimizedArgument : "",
+        })?.Dispose();
+        Environment.Exit(0);
     }
 
     /// <summary>Fecha esta cópia e abre a instalada em Program Files.</summary>

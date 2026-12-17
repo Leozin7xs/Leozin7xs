@@ -1,6 +1,7 @@
 # Botão "Publicar para as unidades" (aba Actions → "Publicar para as unidades" → Run workflow).
 # Pega EXATAMENTE o .exe da versão testada (release vX.Y.Z), assina com a chave da WP e publica no
-# release "unidades". Os computadores com o serviço instalado se atualizam sozinhos em até 6 horas.
+# release "unidades". Os computadores com o serviço instalado mostram o aviso em cerca de 10 min
+# e se atualizam ao fechar e abrir o aplicativo (quem está na v0.9.2 ou anterior: em até 6 horas).
 name: Publicar para as unidades
 
 on:
@@ -65,6 +66,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Falha ao enviar o .exe." }
           gh release upload unidades saida/latest.json --clobber
           if ($LASTEXITCODE -ne 0) { throw "Falha ao enviar o latest.json." }
-          gh release edit unidades --notes "Versão aprovada para as unidades: **$versao** (publicada em $((Get-Date).ToUniversalTime().ToString('dd/MM/yyyy HH:mm')) UTC). Os computadores com o serviço instalado se atualizam sozinhos em até 6 horas."
+          gh release edit unidades --notes "Versão aprovada para as unidades: **$versao** (publicada em $((Get-Date).ToUniversalTime().ToString('dd/MM/yyyy HH:mm')) UTC). Os computadores com o serviço instalado mostram o aviso em cerca de 10 minutos e se atualizam ao fechar e abrir o aplicativo (v0.9.2 ou anterior: em até 6 horas)."
 
           "### Publicado para as unidades: versão $versao" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

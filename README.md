@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.2):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.3):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -481,7 +481,12 @@ Guia completo: **[docs/instalacao-e-atualizacao.md](docs/instalacao-e-atualizaca
   atalho e o **serviço do Windows**, que faz as etapas de administrador **sem pedir senha**.
 - Versões de teste: https://github.com/Leozin7xs/Leozin7xs/releases/latest
 - As unidades só recebem o que for aprovado no botão **Actions → "Publicar para as unidades"**,
-  assinado com a chave da WP; o serviço confere a assinatura e se atualiza sozinho (a cada 6 h).
+  assinado com a chave da WP; o serviço procura a cada 10 min (até a v0.9.2, a cada 6 h),
+  confere a assinatura e deixa a versão nova pronta ao lado do programa. A janela aberta mostra "Nova atualização
+  disponível"; ao fechar e abrir, ou em "Atualizar agora", já abre a versão nova. Sem reiniciar o PC.
+  O serviço nunca troca o arquivo com uma janela em uso (`UpdateHandover`): o .exe é um arquivo único, e a janela
+  antiga daria erro ao ler bibliotecas do arquivo trocado. Janela esquecida aberta por 15 min se atualiza sozinha,
+  minimizada.
 - Sem o serviço instalado, o app continua funcionando e pede a permissão pelo UAC, como antes.
 
 ## Compilar, testar e gerar o .exe (desenvolvimento)

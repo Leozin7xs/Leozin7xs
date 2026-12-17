@@ -95,6 +95,7 @@
         </Grid.RowDefinitions>
 
         <!-- Cabeçalho -->
+        <StackPanel>
         <Border Background="{StaticResource AccentBrush}" Padding="32,26">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"
@@ -114,6 +115,26 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+
+        <!-- Aviso de atualização: só na tela inicial, para não atrapalhar uma correção em andamento. -->
+        <Grid Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Home}">
+        <Border Background="{StaticResource WarningSoftBrush}" Padding="32,12"
+                Visibility="{Binding HasUpdate, Converter={StaticResource BoolVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Atualizar agora" Padding="16,8"
+                        Margin="16,0,0,0" VerticalAlignment="Center" Command="{Binding UpdateCommand}" />
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE777;" FontSize="20" Margin="0,0,14,0"
+                           Foreground="{StaticResource WarningBrush}" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Nova atualização disponível" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="Clique em Atualizar agora, ou feche e abra o aplicativo." FontSize="12" Margin="0,2,0,0"
+                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        </Grid>
+        </StackPanel>
 
         <Grid Grid.Row="1" Margin="32,28">
 
@@ -497,6 +518,18 @@
                     <Run Text="{Binding VersionText, Mode=OneWay}" /><Run Text="{Binding InstallStatus, Mode=OneWay}" />
                 </TextBlock>
             </DockPanel>
+        </Border>
+
+        <!-- Cobre tudo enquanto o serviço troca o programa; depois a janela se abre de novo sozinha. -->
+        <Border Grid.RowSpan="3" Background="{StaticResource WindowBrush}"
+                Visibility="{Binding IsUpdating, Converter={StaticResource BoolVisibility}}">
+            <StackPanel VerticalAlignment="Center" Margin="32">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" FontSize="52" HorizontalAlignment="Center"
+                           Foreground="{StaticResource AccentBrush}" />
+                <TextBlock Style="{StaticResource Heading}" Text="Atualizando o aplicativo…" TextAlignment="Center" Margin="0,18,0,0" />
+                <TextBlock Style="{StaticResource Body}" Text="Leva alguns segundos. Ele abre de novo sozinho." TextAlignment="Center"
+                           Margin="0,8,0,0" />
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

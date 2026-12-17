@@ -104,3 +104,73 @@ public sealed class UpdateTests : IDisposable
     public void Without_embedded_key_updates_are_disabled() =>
         Assert.Null(UpdateConstants.PublicKeyXml(typeof(UpdateTests).Assembly));
 }
+
+/// <summary>A troca do programa com a janela aberta.</summary>
+public sealed class UpdateHandoverTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("wpst-troca").FullName;
+    private string Installed => Path.Combine(_folder, "WPSupportTools.exe");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    /// <summary>Um arquivo do .NET (versão 10) serve de "versão nova".</summary>
+    private static string NewProgram => typeof(object).Assembly.Location;
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(1, 10)]
+    [InlineData(2, 20)]
+    [InlineData(4, 80)]
+    [InlineData(50, 360)]
+    public void Errors_in_a_row_make_the_next_check_wait_longer(int failures, int minutes) =>
+        Assert.Equal(TimeSpan.FromMinutes(minutes), UpdateConstants.NextCheck(failures));
+
+    [Fact]
+    public void Staged_version_is_announced_only_when_newer()
+    {
+        File.WriteAllText(Installed, "aberto");
+        var opened = UpdateHandover.StampOf(Installed);
+        Assert.False(UpdateHandover.IsReady(Installed, "0.9.3", opened));
+        File.Copy(NewProgram, UpdateHandover.StagedFile(Installed));
+        Assert.True(UpdateHandover.IsReady(Installed, "0.9.3", opened));
+        Assert.False(UpdateHandover.IsReady(Installed, "999.0.0", opened));
+    }
+
+    [Fact]
+    public async Task Window_waits_for_the_swap_and_gives_up_if_the_service_does_not_do_it()
+    {
+        File.WriteAllText(Installed, "aberto");
+        var opened = UpdateHandover.StampOf(Installed);
+        Assert.False(await UpdateHandover.LetReplaceAsync(Installed, opened, TimeSpan.FromMilliseconds(300)));
+
+        var waiting = UpdateHandover.LetReplaceAsync(Installed, opened, TimeSpan.FromSeconds(20));
+        File.Move(Installed, UpdateHandover.AsidePath(Installed));
+        await Task.Delay(500);
+        Assert.False(waiting.IsCompleted);   // sem arquivo ainda não dá para abrir
+        File.Copy(NewProgram, Installed);
+        Assert.True(await waiting);
+        Assert.True(UpdateHandover.IsReady(Installed, "999.0.0", opened));   // já trocado por baixo da janela
+    }
+
+    [Fact]
+    public void Cleaning_up_never_touches_the_program_itself()
+    {
+        foreach (var suffix in new[] { "", ".old", ".old-20261217", ".new", ".part" })
+            File.WriteAllText(Installed + suffix, "");
+        File.WriteAllText(Path.Combine(_folder, "outro.txt"), "");
+
+        Assert.Equal([".new", ".old", ".old-20261217", ".part"],
+            UpdateHandover.Leftovers(Installed).Select(f => f[Installed.Length..]).Order(StringComparer.Ordinal));
+        Assert.Empty(UpdateHandover.Leftovers(@"C:\nao-existe\WPSupportTools.exe"));
+    }
+
+    [Fact]
+    public void Previous_copy_still_open_does_not_block_the_swap()
+    {
+        var old = Installed + ".old";
+        Assert.Equal(old, UpdateHandover.AsidePath(Installed));
+        File.WriteAllText(old, "");
+        using var open = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.StartsWith(old + "-", UpdateHandover.AsidePath(Installed));
+    }
+}

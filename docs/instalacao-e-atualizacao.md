@@ -3,14 +3,14 @@
 ## Como funciona
 
 ```
-Você testa a versão nova  ──►  botão "Publicar para as unidades"  ──►  unidades se atualizam sozinhas (até 6 h)
+Você testa a versão nova  ──►  botão "Publicar para as unidades"  ──►  unidades se atualizam sozinhas (em minutos)
    (releases/latest)              (assina com a chave da WP)              (serviço confere a assinatura)
 ```
 
 - **Instalado em cada PC (uma vez, pelo técnico):** o programa em `C:\Program Files\WP Support Tools`,
   atalho na área de trabalho e o **serviço "WP Support Tools"**.
 - **O serviço** faz as etapas de administrador (limpar fila, reiniciar spooler) **sem pedir senha** e
-  verifica atualizações ao iniciar e a cada 6 horas.
+  verifica atualizações ao iniciar e a cada 10 minutos (até a v0.9.2, a cada 6 horas).
 - **Só vai para as unidades o que você publicar** pelo botão. As versões geradas a cada mudança no código
   ficam em `releases/latest` só para teste.
 - **Internet:** o serviço apenas consulta e baixa do GitHub. Não envia log, nome do PC nem dados.
@@ -100,6 +100,8 @@ a pasta pode ser apagada depois).
 2. Aba **Actions** → **Publicar para as unidades** → **Run workflow** → (deixe a versão em branco para a
    atual, ou digite a testada, ex.: `0.5.0`) → **Run workflow**.
 3. O workflow pega **exatamente o mesmo `.exe` que você testou**, assina e publica no release
-   **unidades**. As unidades instalam em até 6 horas, sempre fora de uma manutenção em andamento.
+   **unidades**. Em cerca de 10 minutos, quem está com o aplicativo aberto vê "Nova atualização disponível": é só
+   fechar e abrir, sem reiniciar o PC. Com o aplicativo fechado, a troca é automática. Nunca no meio de uma
+   manutenção. Quem ainda está na v0.9.2 ou anterior leva até 6 horas.
 
 Se aparecer "gerada com outra chave (ou sem chave)", gere a versão de novo (passo 1.5), teste e publique.
