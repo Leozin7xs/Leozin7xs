@@ -1,0 +1,101 @@
+# Ensaio antes de publicar para as unidades: abre, instala e usa a versão de verdade num Windows descartável do GitHub.
+# Não publica nada. O banco do painel fica bloqueado, para este Windows não aparecer lá como se fosse de uma unidade.
+name: Testar programa
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão da página de versões (ex.: 0.9.5)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ensaio:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar e preparar
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 uuupigoupfilyonkpung.supabase.co"
+          gh release download "v$env:VERSAO" -R $env:GITHUB_REPOSITORY -p WPSupportTools.exe -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "Versão não encontrada." }
+          New-Item -ItemType Directory -Force "$env:ProgramData\WPSupportTools" | Out-Null
+          [IO.File]::WriteAllText("$env:ProgramData\WPSupportTools\unidade.json", '{"laboratorio":"Endocrimeta","unidade":"Ti"}')
+
+      - name: Abrir
+        shell: powershell
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP\WPSupportTools.exe" -PassThru
+          Start-Sleep 20
+          $p.Refresh()
+          if ($p.HasExited) { throw "O programa fechou sozinho (código $($p.ExitCode))." }
+          "Janela: '$($p.MainWindowTitle)'"
+          if (-not $p.MainWindowTitle) { throw "O programa não mostrou a janela." }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$env:RUNNER_TEMP\inicio.png")
+          Stop-Process $p -Force
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: tela-inicial
+          path: ${{ runner.temp }}/inicio.png
+
+      - name: Instalar o serviço
+        shell: powershell
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP\WPSupportTools.exe" "--install" -PassThru
+          if (-not $p.WaitForExit(120000)) { throw "A instalação não terminou." }
+          Get-Service *WPSupport* | Format-List Name, Status
+          if (-not (Get-Service *WPSupport* | Where-Object Status -eq Running)) { throw "O serviço não está rodando." }
+
+      # Usa uma correção e chama o suporte. A tela não é fotografada aqui: mostraria o número do suporte.
+      - name: Correção e WhatsApp
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $p = Start-Process "$env:ProgramFiles\WP Support Tools\WPSupportTools.exe" -PassThru
+          Start-Sleep 15
+          $p.Refresh()
+          $janela = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+          $texto = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
+          $botao = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+          function Clicar($procura) {
+            foreach ($b in $janela.FindAll('Descendants', $botao)) {
+              $nome = $b.Current.Name + ' ' + (($b.FindAll('Descendants', $texto) | ForEach-Object { $_.Current.Name }) -join ' ')
+              if ($nome -match $procura -and $b.Current.IsEnabled -and -not $b.Current.IsOffscreen) {
+                $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); "Clicou: $procura"; return $true
+              }
+            }
+            return $false
+          }
+          if (-not (Clicar 'Impressora A4')) { throw "Botão da impressora não encontrado." }
+          $ok = $false
+          for ($n = 0; $n -lt 60 -and -not $ok; $n++) { Start-Sleep 3; $ok = [bool](Clicar 'chamar suporte|Chamar o suporte') }
+          if (-not $ok) { throw "O botão de chamar suporte não apareceu." }
+          Start-Sleep 10
+          $log = Get-Content "$env:LOCALAPPDATA\WPSupportTools\Logs\*.log" -Encoding UTF8
+          $log | Select-String 'Suporte:|Retorno|ERR'
+          if (-not ($log | Select-String 'WhatsApp aberto com a mensagem pronta')) { throw "O WhatsApp não abriu." }
+          $p.Refresh(); if ($p.HasExited) { throw "O programa fechou sozinho." }
+          Stop-Process $p -Force
+
+      # A primeira medida sai 10 minutos depois de o serviço ligar. Com o painel bloqueado, o log diz que tentou enviar.
+      - name: Monitoramento
+        shell: powershell
+        run: |
+          Start-Sleep 620
+          Get-ChildItem "$env:ProgramData\WPSupportTools" -Recurse -Filter *.log | ForEach-Object { Get-Content $_.FullName -Encoding UTF8 } | Tee-Object -Variable log
+          if (-not ($log | Select-String 'do PC: n.o deu para avisar o painel agora \(RetryLater\)')) { throw "O monitoramento não chegou a enviar." }
+          if (-not (Get-Service *WPSupport* | Where-Object Status -eq Running)) { throw "O serviço parou." }
+          $quedas = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Service Control Manager'; Id = 7031, 7034 } -ErrorAction SilentlyContinue | Where-Object Message -match 'WP Support'
+          if ($quedas) { throw "O serviço caiu $(@($quedas).Count) vez(es)." }
