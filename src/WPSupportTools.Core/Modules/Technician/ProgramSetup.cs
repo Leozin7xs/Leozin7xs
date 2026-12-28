@@ -7,13 +7,18 @@ using WPSupportTools.Core.Logging;
 namespace WPSupportTools.Core.Modules.Technician;
 
 /// <summary>De onde o programa é instalado.</summary>
-public enum ProgramSource { Winget, RustDeskRelease }
+public enum ProgramSource { Catalog, RustDeskRelease }
 
 /// <summary>Programa que um PC de unidade precisa ter.</summary>
-/// <param name="Id">Código no winget (ex.: "Google.Chrome").</param>
+/// <param name="Id">Código no catálogo da Microsoft, o mesmo do winget (ex.: "Google.Chrome").</param>
 /// <param name="InstalledNames">Começo do nome em "Aplicativos instalados", para saber se o PC já tem.</param>
+/// <param name="Publisher">
+/// Nome na assinatura digital, para quem publica a versão nova no mesmo endereço: até o catálogo acompanhar, o SHA-256
+/// não bate, e o arquivo só é aceito se estiver assinado por este fabricante. Null = só vale o SHA-256.
+/// </param>
 public sealed record SetupProgram(
-    string Id, string Name, string Description, IReadOnlyList<string> InstalledNames, ProgramSource Source = ProgramSource.Winget);
+    string Id, string Name, string Description, IReadOnlyList<string> InstalledNames,
+    ProgramSource Source = ProgramSource.Catalog, string? Publisher = null);
 
 /// <summary>Lista fechada da WP (pedido do suporte em 11/12). Só o que está aqui pode ser instalado.</summary>
 public static class SetupCatalog
@@ -22,9 +27,9 @@ public static class SetupCatalog
 
     public static IReadOnlyList<SetupProgram> Programs { get; } =
     [
-        new("AnyDesk.AnyDesk", "AnyDesk", "Acesso remoto", ["AnyDesk"]),
+        new("AnyDesk.AnyDesk", "AnyDesk", "Acesso remoto", ["AnyDesk"], Publisher: "AnyDesk Software GmbH"),
         new(RustDeskId, "RustDesk", "Acesso remoto, já com o servidor da WP", ["RustDesk"], ProgramSource.RustDeskRelease),
-        new("Google.Chrome", "Google Chrome", "Navegador", ["Google Chrome"]),
+        new("Google.Chrome", "Google Chrome", "Navegador", ["Google Chrome"], Publisher: "Google LLC"),
         new("Adobe.Acrobat.Reader.64-bit", "Adobe Acrobat Reader", "Leitor de PDF", ["Adobe Acrobat"]),
         new("RARLab.WinRAR", "WinRAR", "Arquivos compactados", ["WinRAR"]),
         new("Flameshot.Flameshot", "Flameshot", "Captura de tela", ["Flameshot"]),

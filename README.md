@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.3):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.4):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -356,9 +356,12 @@ do usuário que digitou a senha de administrador, e qualquer usuário pode grava
 executaria.
 
 **Instalar programas** (v0.9.0, `ProgramSetup`, `WindowsProgramInstaller`): AnyDesk, RustDesk, Chrome, Acrobat Reader,
-WinRAR e Flameshot; os que faltam no PC já vêm marcados. Lista fechada. Instala pelo winget, para o computador todo e
-sem janela, usando o `winget.exe` da pasta protegida do Windows (nunca o atalho do perfil do usuário). O RustDesk não
-está no winget: vem do GitHub oficial, com SHA-256 e assinatura digital conferidos, e recebe o servidor da WP (segredo
+WinRAR e Flameshot; os que faltam no PC já vêm marcados. Lista fechada. Baixa do site do fabricante, para o computador
+todo e sem janela, com o endereço e o SHA-256 do catálogo público da Microsoft (`winget-pkgs`, `OfficialInstaller`), sem
+precisar do winget, que falta em muito Windows recém-instalado (v0.9.4). Chrome e AnyDesk publicam a versão nova no mesmo
+endereço: se o SHA-256 ainda não bate, só vale com a assinatura digital do fabricante. Se o site falhar, tenta o
+`winget.exe` da pasta protegida do Windows (nunca o atalho do perfil do usuário). O workflow "Testar instaladores"
+instala os cinco de verdade num Windows do GitHub. O RustDesk não está no catálogo: vem do GitHub oficial, com SHA-256 e assinatura digital conferidos, e recebe o servidor da WP (segredo
 `WPST_RUSTDESK`). A senha fixa do RustDesk **não** vai no app: o técnico digita. Depois de cada um, confere se entrou.
 Se o PC já tem o RustDesk com outro servidor (ou sem nenhum), a linha vem marcada como "falta o servidor da WP" e o mesmo
 botão grava a configuração (`rustdesk --config`, v0.9.2), lendo de volta para conferir. O botão de copiar e colar só

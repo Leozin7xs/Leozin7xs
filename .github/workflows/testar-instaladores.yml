@@ -1,0 +1,33 @@
+# Instala de verdade, num Windows descartável do GitHub, os programas da Área do técnico que vêm do site do fabricante.
+# Não gera nem publica versão. Roda quando esse código muda e também pelo botão "Run workflow".
+name: Testar instaladores
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "src/WPSupportTools.Core/Modules/Technician/OfficialInstaller.cs"
+      - "src/WPSupportTools.Core/Modules/Technician/ProgramSetup.cs"
+      - "src/WPSupportTools.Core/Platform/WindowsProgramInstaller.cs"
+      - ".github/workflows/testar-instaladores.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # O Windows do GitHub já vem com o Chrome; os outros quatro entram do zero.
+      - name: Instalar os cinco programas
+        env:
+          WPST_INSTALAR_DE_VERDADE: sim
+        run: dotnet test tests/WPSupportTools.Core.Tests -c Release --filter Really_installs --logger "console;verbosity=normal"

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.ServiceProcess;
 using System.Text;
 using System.Text.Json;
@@ -12,8 +13,9 @@ using WPSupportTools.Core.Modules.Technician;
 namespace WPSupportTools.Core.Platform;
 
 /// <summary>
-/// Instala pelo winget (confere o SHA-256 de cada instalador) e o RustDesk, que não está no winget, pelo site oficial
-/// no GitHub (SHA-256 informado pelo GitHub e assinatura digital válida). Precisa de administrador.
+/// Baixa cada programa do site do fabricante e confere o SHA-256 do catálogo da Microsoft; se não der, tenta o winget.
+/// O RustDesk, que não está no catálogo, vem do site oficial no GitHub (SHA-256 informado pelo GitHub e assinatura
+/// digital válida). Precisa de administrador.
 /// </summary>
 public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgramInstaller
 {
@@ -46,15 +48,110 @@ public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgram
     public Task<string?> InstallAsync(SetupProgram program, CancellationToken cancellationToken) => program.Source switch
     {
         ProgramSource.RustDeskRelease => InstallRustDeskAsync(cancellationToken),
-        _ => InstallWithWingetAsync(program.Id, cancellationToken),
+        _ => FirstThatWorksAsync(() => InstallFromOfficialSiteAsync(program, cancellationToken),
+            () => InstallWithWingetAsync(program.Id, cancellationToken), cancellationToken),
     };
+
+    internal static async Task<string?> FirstThatWorksAsync(
+        Func<Task<string?>> officialSite, Func<Task<string?>> winget, CancellationToken cancellationToken)
+    {
+        string reason;
+        try
+        {
+            return await officialSite();
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            reason = ex.Message;
+        }
+        try
+        {
+            return await winget();
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new InvalidOperationException($"pelo site oficial: {reason}; pelo winget: {ex.Message}", ex);
+        }
+    }
+
+    // ---- Site oficial ----
+
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(40);   // o Acrobat passa de 500 MB
+    private const long MaxDownloadSize = 2L * 1024 * 1024 * 1024;
+
+    internal async Task<string?> InstallFromOfficialSiteAsync(SetupProgram program, CancellationToken cancellationToken)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };   // no download, vale só até começar a chegar
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("WPSupportTools");
+        var version = OfficialInstaller.NewestVersion(await http.GetStringAsync(OfficialInstaller.VersionsUrl(program.Id), cancellationToken))
+            ?? throw new InvalidOperationException("o catálogo não informou a versão");
+        var installer = OfficialInstaller.Read(await http.GetStringAsync(OfficialInstaller.ManifestUrl(program.Id, version), cancellationToken))
+            ?? throw new InvalidOperationException("o catálogo não informou um instalador que sirva para este PC");
+
+        // Pasta nova que só administradores podem alterar: ninguém troca o arquivo entre conferir e executar.
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", "wpst-" + Guid.NewGuid().ToString("N"));
+        ProtectedFolder.Create(folder);
+        try
+        {
+            var file = Path.Combine(folder, installer.IsMsi ? "instalador.msi" : "instalador.exe");
+            var sha256 = await DownloadAsync(http, installer.Url, file, cancellationToken);
+            if (!sha256.Equals(installer.Sha256, StringComparison.OrdinalIgnoreCase) &&
+                (program.Publisher is null || !Authenticode.IsTrusted(file) || Authenticode.SignerOf(file) != program.Publisher))
+                throw new InvalidOperationException("o arquivo baixado não confere com o publicado pelo fabricante");
+
+            var exit = installer.IsMsi
+                ? (await RunAsync(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), ["/i", file, "/qn", "/norestart"], InstallTimeout, cancellationToken)).Exit
+                : (await RunAsync(new ProcessStartInfo(file, installer.Arguments), InstallTimeout, cancellationToken)).Exit;
+            if (exit is not (0 or 3010 or 1641))
+                throw new InvalidOperationException($"o instalador terminou com o código {exit}");
+
+            // Alguns instaladores (AnyDesk) saem antes de o programa aparecer na lista do Windows.
+            for (var attempt = 0; attempt < 10 && SetupCatalog.InstalledNameOf(program, await InstalledNamesAsync(cancellationToken)) is null; attempt++)
+                await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+            return exit == 0 ? null : "Reinicie o PC para terminar.";
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* sobra temporária */ }
+        }
+    }
+
+    /// <summary>Baixa direto para o disco e devolve o SHA-256 do que chegou.</summary>
+    private static async Task<string> DownloadAsync(HttpClient http, string url, string file, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(DownloadTimeout);
+        try
+        {
+            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            response.EnsureSuccessStatusCode();
+            await using var source = await response.Content.ReadAsStreamAsync(limit.Token);
+            await using var target = File.Create(file);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[128 * 1024];
+            long total = 0;
+            for (int read; (read = await source.ReadAsync(buffer, limit.Token)) > 0;)
+            {
+                if ((total += read) > MaxDownloadSize)
+                    throw new InvalidOperationException("o arquivo é maior do que o esperado");
+                hash.AppendData(buffer, 0, read);
+                await target.WriteAsync(buffer.AsMemory(0, read), limit.Token);
+            }
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new System.TimeoutException("o download demorou demais. Confira a internet e tente de novo");
+        }
+    }
 
     // ---- winget ----
 
     private static async Task<string?> InstallWithWingetAsync(string id, CancellationToken cancellationToken)
     {
         var winget = await FindWingetAsync(cancellationToken)
-            ?? throw new InvalidOperationException("este Windows não tem o winget. Atualize o \"Instalador de Aplicativo\" na Microsoft Store e tente de novo");
+            ?? throw new InvalidOperationException("este Windows não tem");
         var (exit, output) = await RunAsync(winget,
             ["install", "--id", id, "--exact", "--source", "winget", "--scope", "machine", "--silent",
              "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"],
@@ -233,20 +330,19 @@ public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgram
     private static string LastLine(string output) =>
         output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 3 && l.Any(char.IsLetter)) ?? "a instalação falhou";
 
+    private static Task<(int Exit, string Output)> RunAsync(
+        string file, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken) =>
+        RunAsync(new ProcessStartInfo(file, arguments), timeout, cancellationToken);
+
     private static async Task<(int Exit, string Output)> RunAsync(
-        string file, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+        ProcessStartInfo start, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo(file)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            WorkingDirectory = Environment.SystemDirectory,
-        };
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.StandardOutputEncoding = Encoding.UTF8;
+        start.WorkingDirectory = Environment.SystemDirectory;
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException("o instalador não abriu");
         var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
@@ -291,6 +387,22 @@ internal static class ProtectedFolder
 internal static class Authenticode
 {
     private static readonly Guid GenericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+
+    /// <summary>Nome do fabricante na assinatura; null se o arquivo não for assinado. Use junto com <see cref="IsTrusted"/>.</summary>
+    public static string? SignerOf(string path)
+    {
+        try
+        {
+#pragma warning disable SYSLIB0057   // não há substituto para ler o certificado de quem assinou um .exe/.msi
+            using var certificate = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
+#pragma warning restore SYSLIB0057
+            return certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
 
     public static bool IsTrusted(string path)
     {
