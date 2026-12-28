@@ -441,6 +441,13 @@
                             </Style>
                         </StackPanel.Style>
                         <Button Style="{StaticResource PrimaryButton}" Content="Testar de novo" Command="{Binding RunAgainCommand}" />
+                        <Button Style="{StaticResource DangerOutlineButton}" Command="{Binding CallSupportCommand}" Margin="0,10,0,0"
+                                Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" Margin="0,0,10,0" />
+                                <TextBlock Text="Não consegui resolver — chamar suporte" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SecondaryButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}"
                                 Margin="0,10,0,0" />
                     </StackPanel>
@@ -465,6 +472,13 @@
                 <!-- Botões: falha -->
                 <StackPanel Grid.Row="3" Margin="0,20,0,0"
                             Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Failed}">
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding CallSupportCommand}" Margin="0,0,0,10"
+                            Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" Margin="0,0,10,0" />
+                            <TextBlock Text="Chamar o suporte no WhatsApp" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource SecondaryButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}" />
                 </StackPanel>
             </Grid>
@@ -490,8 +504,21 @@
                 <TextBlock Style="{StaticResource Heading}" TextAlignment="Center" Margin="0,18,0,0"
                            Text="O problema não foi resolvido pelos procedimentos automáticos." />
                 <TextBlock Style="{StaticResource Body}" TextAlignment="Center" Margin="0,10,0,0" FontSize="15"
-                           Foreground="{StaticResource TextBrush}" Text="Entre em contato com o suporte de TI." />
+                           Foreground="{StaticResource TextBrush}" Text="Entre em contato com o suporte de TI."
+                           Visibility="{Binding HasNoSupportChat, Converter={StaticResource BoolVisibility}}" />
+                <TextBlock Style="{StaticResource Body}" TextAlignment="Center" Margin="0,10,0,0" FontSize="15"
+                           Foreground="{StaticResource TextBrush}"
+                           Text="O WhatsApp vai abrir com a mensagem pronta para o suporte. É só apertar enviar."
+                           Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}" />
+                <Button Style="{StaticResource PrimaryButton}" Command="{Binding CallSupportCommand}" Margin="0,24,0,0" HorizontalAlignment="Center"
+                        Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" Margin="0,0,10,0" />
+                        <TextBlock Text="Abrir o WhatsApp de novo" />
+                    </StackPanel>
+                </Button>
                 <TextBlock Style="{StaticResource Body}" TextAlignment="Center" Margin="0,14,0,0" FontSize="12"
+                           Visibility="{Binding HasNoSupportChat, Converter={StaticResource BoolVisibility}}"
                            Text="Informe ao suporte que a ferramenta automática já foi executada. O registro do que foi feito está na pasta de logs." />
                 <Button Style="{StaticResource SecondaryButton}" Content="Abrir pasta de logs" Command="{Binding OpenLogsCommand}"
                         Margin="0,28,0,0" Width="220" />

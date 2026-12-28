@@ -70,6 +70,7 @@ jobs:
           WPST_TSPRINT_TOKEN: ${{ secrets.WPST_TSPRINT_TOKEN }}
           SENHA_TECNICO: ${{ steps.tecnico.outputs.resumo }}
           WPST_RUSTDESK: ${{ secrets.WPST_RUSTDESK }}
+          WPST_WHATSAPP: ${{ secrets.WPST_WHATSAPP }}
         run: |
           $argumentos = @('publish', 'src/WPSupportTools.App', '-p:PublishProfile=win-x64', '-p:DebugType=none')
           if ($env:CHAVE_PUBLICA) { $argumentos += "-p:UpdatePublicKey=$env:CHAVE_PUBLICA" }
@@ -78,6 +79,9 @@ jobs:
           if ($env:SENHA_TECNICO) { $argumentos += "-p:TechnicianPasswordHash=$env:SENHA_TECNICO" }
           if ($env:WPST_RUSTDESK) { $argumentos += "-p:RustDeskServer=$($env:WPST_RUSTDESK.Trim())" }
           else { Write-Host "::warning::Segredo WPST_RUSTDESK não configurado: o RustDesk será instalado sem o servidor da WP." }
+          $whatsapp = "$env:WPST_WHATSAPP" -replace '\D', ''
+          if ($whatsapp) { $argumentos += "-p:SupportWhatsApp=$whatsapp" }
+          else { Write-Host "::warning::Segredo WPST_WHATSAPP não configurado: nesta versão o app não abre o WhatsApp do suporte." }
           dotnet @argumentos
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

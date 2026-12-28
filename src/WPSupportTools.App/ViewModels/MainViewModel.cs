@@ -66,7 +66,13 @@ public sealed class MainViewModel : ObservableObject
 
         RunActionCommand = new RelayCommand(p => StartAction((SupportAction)p!), p => p is SupportAction && !IsBusy);
         ResolvedCommand = new RelayCommand(() => GiveFeedback(resolved: true));
-        NotResolvedCommand = new RelayCommand(() => GiveFeedback(resolved: false));
+        NotResolvedCommand = new RelayCommand(() =>
+        {
+            GiveFeedback(resolved: false);
+            if (HasSupportChat)
+                _ = CallSupportAsync("a correção automática rodou, mas não resolveu");
+        });
+        CallSupportCommand = new RelayCommand(() => _ = CallSupportAsync(null), () => HasSupportChat && !IsBusy && !_openingSupport);
         BackHomeCommand = new RelayCommand(() => CurrentScreen = Screen.Home, () => !IsBusy);
         OpenLogsCommand = new RelayCommand(OpenLogFolder);
         CloseCommand = new RelayCommand(() => RequestClose?.Invoke(this, EventArgs.Empty), () => !IsBusy);
@@ -663,6 +669,85 @@ public sealed class MainViewModel : ObservableObject
         }
 
         CurrentScreen = resolved ? Screen.Resolved : Screen.Escalated;
+    }
+
+    // ---------------- Chamar suporte (WhatsApp) ----------------
+
+    private static readonly string? SupportNumber = SupportRequest.NumberFromBuild();
+
+    private bool _openingSupport;
+    private string _happened = "";
+
+    /// <summary>Falso quando a versão saiu sem o número do suporte: a tela só orienta a chamar, como antes.</summary>
+    public bool HasSupportChat => SupportNumber is not null;
+
+    public bool HasNoSupportChat => !HasSupportChat;
+
+    public ICommand CallSupportCommand { get; }
+
+    /// <param name="happened">Como terminou; null = o mesmo da última vez, ou o motivo que está na tela.</param>
+    private async Task CallSupportAsync(string? happened)
+    {
+        if (SupportNumber is null || _openingSupport)
+            return;
+        _happened = happened ?? (CurrentScreen switch
+        {
+            Screen.Failed => FailureMessage,
+            Screen.Diagnosed when Verdict is not null => Verdict.Title,
+            _ => _happened,
+        });
+        _openingSupport = true;
+        try
+        {
+            var request = new SupportRequest(Unit, ProblemTitle(), _happened, MachineId.ShortCode(MachineId.Current),
+                await ReadRustDeskIdAsync(), AppInfo.Version, DateTime.Now);
+            Process.Start(new ProcessStartInfo(request.Link(SupportNumber)) { UseShellExecute = true })?.Dispose();
+            _log.Write(LogLevel.Info, "Suporte: WhatsApp aberto com a mensagem pronta.");
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
+        {
+            _log.Write(LogLevel.Warning, $"Suporte: não deu para abrir o WhatsApp: {ex.Message}");
+            MessageBox.Show("Não foi possível abrir o WhatsApp. Chame o suporte de TI do jeito de sempre.", AppInfo.Name,
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _openingSupport = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>O botão usado; nas perguntas, com o botão de onde veio ("Problema na etiquetadora: Não sai nada").</summary>
+    private string ProblemTitle()
+    {
+        if (CurrentAction is not { } action)
+            return "não informado";
+        var parent = Actions.FirstOrDefault(a => a.Choices?.Contains(action) == true);
+        return parent is null ? action.Title : $"{parent.Title}: {action.Title}";
+    }
+
+    /// <summary>ID do RustDesk deste PC. Sem ele, ou se demorar, a mensagem vai sem essa linha.</summary>
+    private static async Task<string?> ReadRustDeskIdAsync()
+    {
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RustDesk", "rustdesk.exe");
+        if (!File.Exists(file))
+            return null;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(file, "--get-id")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+            });
+            return process is null
+                ? null
+                : SupportRequest.ReadRustDeskId(await process.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(4)));
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or TimeoutException)
+        {
+            return null;
+        }
     }
 
     private void OpenLogFolder()

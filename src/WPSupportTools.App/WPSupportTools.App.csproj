@@ -34,6 +34,11 @@
     <AssemblyMetadata Include="RustDeskServer" Value="$(RustDeskServer)" />
   </ItemGroup>
 
+  <!-- WhatsApp do suporte (segredo WPST_WHATSAPP), com DDD. Sem ele, o botão de chamar suporte não aparece. -->
+  <ItemGroup Condition="'$(SupportWhatsApp)' != ''">
+    <AssemblyMetadata Include="SupportWhatsApp" Value="$(SupportWhatsApp)" />
+  </ItemGroup>
+
   <!-- Logos dos laboratórios (cabeçalho e escolha da unidade). -->
   <ItemGroup>
     <Resource Include="Assets\Labs\*.png" />

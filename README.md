@@ -435,6 +435,14 @@ Exemplo:
 [2026-10-20 10:41:11] [INFO ] Etapa 5/7 [printing.recheck-queue] Conferindo se a fila destravou: OK — Fila destravada.
 ```
 
+## Chamar suporte pelo WhatsApp (v0.9.4)
+
+"Não funcionou — chamar suporte", a tela de falha e a resposta vermelha abrem o WhatsApp Web da funcionária na conversa
+do suporte, com a mensagem escrita (`SupportRequest`): unidade, problema, como terminou a correção, código do PC (o do
+painel), ID do RustDesk, versão e hora. O app **não envia**: ela confere e aperta enviar. Sem senha, licença nem usuário
+(`LogRedactor`). O número é o segredo `WPST_WHATSAPP` do GitHub, com DDD; sem ele o botão não aparece. Como o .exe é
+público, o número pode ser visto por quem abrir o arquivo.
+
 ## Unidade e painel de resultados
 
 **Primeiro acesso:** o app pergunta o **laboratório** (Santa Helena, Widal ou Endocrimeta — lista fixa em
