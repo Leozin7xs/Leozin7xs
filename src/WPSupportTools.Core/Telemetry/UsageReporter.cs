@@ -20,9 +20,12 @@ public static class TelemetryConstants
     /// <summary>Tabela que recebe a versão de cada PC (<see cref="ComputerSignal"/>); mesmas regras de "usos".</summary>
     public static Uri? SignalEndpoint { get; } = new("https://uuupigoupfilyonkpung.supabase.co/rest/v1/sinais");
 
+    /// <summary>Tabela que recebe as medidas de cada PC (<see cref="ComputerCareReport"/>); mesmas regras de "usos".</summary>
+    public static Uri? CareEndpoint { get; } = new("https://uuupigoupfilyonkpung.supabase.co/rest/v1/saude");
+
     /// <summary>
     /// Chave pública (publishable) do Supabase. É pública por natureza: pelas regras do banco
-    /// (RLS), ela só permite INSERIR registros em "usos" e "sinais" — não lê, não altera e não apaga nada.
+    /// (RLS), ela só permite INSERIR registros em "usos", "sinais" e "saude" — não lê, não altera e não apaga nada.
     /// </summary>
     public static string? PublicKey => "sb_publishable_ssPgPPV_d8PaDkerNRmYpw_c32sh9qP";
 

@@ -394,6 +394,23 @@ Depois de cada procura por atualização o serviço avisa o painel (`ComputerSig
 como foi a procura. Vai ao ligar, quando algo muda e uma vez por dia; sem nome de computador nem de pessoa. O rodapé do
 app instalado mostra o código do PC ("PC 3F9A1C"), o mesmo do painel, para achar o computador certo.
 
+## Saúde do computador no painel (serviço, v0.9.5)
+
+O serviço mede o PC a cada 10 min e manda ao painel 10 min depois de ligar e a cada 4 h (`ComputerCare`, tabela `saude`).
+Só lê. Vão medidas, sem nome de computador nem de pessoa; **o que é alerta quem decide é o painel** (`src/health.js`),
+para dar para mudar os limites sem atualizar os computadores.
+
+| Medida | De onde vem |
+|---|---|
+| Defeito, desgaste e erros do disco do Windows | WMI (`MSFT_PhysicalDisk`, `MSFT_StorageReliabilityCounter`) e eventos 7 e 52 do disco em 30 dias |
+| Espaço livre, HD ou SSD, memória, dias ligado, reinício pendente | os mesmos do "Computador lento" |
+| Lentidão | parte das medidas com processador ≥ 85% ou memória ≥ 90%; precisa de 1 h de medidas |
+| Apagou sozinho / tela azul | evento Kernel-Power 41 em 30 dias; com código de erro é tela azul, com o botão segurado não conta |
+
+**Fonte:** o Windows não mede a fonte. Apagar sozinho várias vezes é só suspeita: pode ser ela, a tomada ou falta de luz.
+Muitos SSDs não informam o desgaste. Precisa da migração `20261228000000_saude_dos_computadores.sql` do painel; sem ela o
+serviço só tenta de novo mais tarde.
+
 ## Elevação de privilégios (serviço ou UAC)
 
 Com o **serviço instalado**, a interface envia o pedido pelo canal local `WPSupportTools.Service` e o
