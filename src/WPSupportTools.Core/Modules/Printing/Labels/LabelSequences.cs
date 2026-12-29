@@ -19,7 +19,7 @@ public static class LabelSequences
     /// <summary>
     /// "Não sai nada": localizar a Zebra (avisa se estiver desligada), ver a fila dela;
     /// se travada → cancelar, reiniciar spooler, conferir; garantir que o TSPrint imprime etiquetas nessa Zebra;
-    /// se a fila estava normal → TSPrint aberto.
+    /// TSPrint aberto.
     /// No fim, etiqueta de teste: se ela sai mas a do UniLab não, o problema está no TSPrint/UniLab.
     /// </summary>
     internal static MaintenanceSequence CreateNotPrinting(PlatformServices platform) => new(
@@ -42,14 +42,12 @@ public static class LabelSequences
             new ConditionalProcedure(new RecheckPrintQueueProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
             new ConfigureTSPrintServerProcedure(platform),
             new SelectTSPrintLabelPrinterProcedure(platform),
-            new ConditionalProcedure(new CheckTSPrintProcedure(platform), PrintingFixSequence.OnlyIfQueueNormal),
-            new ConditionalProcedure(new StartTSPrintProcedure(platform),
-                s => PrintingFixSequence.OnlyIfQueueNormal(s) ?? (s.IsSet(PrintingState.TSPrintRunning)
-                    ? "Não necessário: o TSPrint já está aberto."
-                    : null)),
+            new CheckTSPrintProcedure(platform),
+            new ConditionalProcedure(new StartTSPrintProcedure(platform), PrintingFixSequence.OnlyIfTSPrintClosed),
             // Só agora, com a fila já limpa: antes disso, soltaria as etiquetas antigas que estavam esperando.
             new ConditionalProcedure(new BringPrinterOnlineProcedure(platform, zebras: true), PrintingState.OnlyIfHeldByWindows),
             new PrintTestLabelProcedure(platform),
+            new ConfirmTSPrintOpenProcedure(platform),
         ],
         transferableStateKeys: [PrintingState.TargetPrinters]);
 
@@ -71,7 +69,10 @@ public static class LabelSequences
             new CalibrateLabelPrinterProcedure(platform),
             new ConfigureTSPrintServerProcedure(platform),
             new SelectTSPrintLabelPrinterProcedure(platform),
+            new CheckTSPrintProcedure(platform),
+            new ConditionalProcedure(new StartTSPrintProcedure(platform, optional: true), PrintingFixSequence.OnlyIfTSPrintClosed),
             new PrintTestLabelProcedure(platform),
+            new ConfirmTSPrintOpenProcedure(platform),
         ]);
 
     private static string? LabelPrinter(RunState state) => state.GetText(LabelState.PrinterName);

@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.7):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.8):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -60,7 +60,7 @@ Procedimento manual da WP, definido em
             a marcou como offline, voltar para online.
    Sempre → a impressora A4 do TSPrint (pasta "root") existe e está funcionando? Se não, e houver
             outra funcionando, trocar no TSPrint (havendo várias, pela padrão do Windows).
-   Se NÃO estava travada → ver se o TSPrint está aberto; se não estiver, abrir.
+   Sempre → ver se o TSPrint está aberto; se não estiver, abrir. No fim, conferir se ele ficou aberto.
 ```
 
 | # | Etapa | ID (log) | Quando roda | Admin |
@@ -77,8 +77,9 @@ Procedimento manual da WP, definido em
 | 10 | Liberando a impressora no Windows | `printing.bring-online` | fila em pausa, ou responde mas o Windows a marca como offline | sim |
 | 11 | Conferindo a conexão do TSPrint | `printing.tsprint-server` | sempre | não |
 | 12 | Conferindo a impressora A4 no TSPrint | `printing.tsprint-printer` | sempre | não |
-| 13 | Verificando o TSPrint | `printing.check-tsprint` | fila normal | não |
-| 14 | Abrindo o TSPrint | `printing.start-tsprint` | fila normal e TSPrint fechado | não |
+| 13 | Verificando o TSPrint | `printing.check-tsprint` | sempre | não |
+| 14 | Abrindo o TSPrint | `printing.start-tsprint` | TSPrint fechado | não |
+| 15 | Conferindo se o TSPrint ficou aberto | `printing.tsprint-open` | sempre | não |
 
 **Conexão do TSPrint (padrão WP, igual em todas as unidades):** servidor **Compartilhado**, 20 processos,
 intervalo 2 s, URL `http://imp.unilab.app.br/tsprint`, código ADM `01451`, porta 3080 (`TSPrintServerSettings`).
@@ -105,6 +106,15 @@ intervalo 2 s, URL `http://imp.unilab.app.br/tsprint`, código ADM `01451`, port
   respondeu como desligada. **Endereço que mudou só é avisado:** trocar sozinho poderia mandar um laudo para outro lugar.
 - **Offline por engano** (`WindowsPrinterOnline`): desmarca "Usar impressora offline". Em impressora de rede, se não era
   isso ou se o offline voltou, desliga o "Status SNMP" da porta; nessa impressora o Windows deixa de avisar "sem papel".
+
+**TSPrint aberto (v0.9.8, `TSPrintSituation`):** nenhum botão de impressora termina certo com o TSPrint fechado. Até a
+v0.9.7, com a fila travada, o app pulava essa parte (caso de Petrópolis), e "Sai desconfigurada" nem olhava.
+- **Só o TSPrint antigo:** o app abre.
+- **Só o UniLab novo:** o TSPrint é o de dentro dele. O app não abre o UniLab (caso da Coral: abria uma segunda janela);
+  diz "O UniLab está fechado", o que fazer e "Testar de novo".
+- **Os dois:** UniLab novo sem licença, ou unidade trabalhando no UniLab antigo → abre o TSPrint antigo. Exceção: o novo
+  também está aberto com o mesmo usuário RDP, porque os dois imprimiriam em dobro.
+- **PC sem TSPrint:** não desfaz o conserto da fila.
 
 **Impressora A4 no TSPrint:** só impressoras físicas contam (PDF, XPS, OneNote, fax e Zebras ficam de fora).
 - A do TSPrint está funcionando → nada muda.
@@ -250,9 +260,10 @@ mesma escolha. Se todas estiverem offline, avisa
 | 5–11. Se houver: cancelar, parar spooler, limpar arquivos da Zebra, iniciar, cancelar restantes, reconectar compartilhada, conferir vazia | 5. Se fora do padrão: corrigir nas preferências do usuário |
 | 12. Conexão do TSPrint | 6–7. Tirar da pausa ou do offline por engano; calibrar (ZPL `~JC` / EPL `xa`) |
 | 13. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca | 8. Conexão do TSPrint |
-| 14–15. Se a fila estava normal: TSPrint aberto? | 9. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca |
-| 16. Tirar da pausa ou do offline por engano | 10. Etiqueta de teste |
-| 17. Etiqueta de teste | |
+| 14–15. TSPrint aberto? Se não, abre | 9. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca |
+| 16. Tirar da pausa ou do offline por engano | |
+| 17. Etiqueta de teste | 11–12. TSPrint aberto? Se não, abre |
+| 18. TSPrint ficou aberto? | 13–14. Etiqueta de teste; TSPrint ficou aberto? |
 
 **Serviço de impressão travado (v0.7.8):** se o Windows não responde ao listar as impressoras, a etapa 1 não falha:
 as etapas 2–3 reiniciam o serviço de impressão (parar e iniciar, sem apagar documentos) e procuram a etiquetadora

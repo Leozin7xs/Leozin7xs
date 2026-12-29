@@ -77,6 +77,9 @@ jobs:
           }
           $antes = AbasDoWhatsApp; "Abas do WhatsApp antes: $antes"
           if ($antes -ne 1) { throw "O ensaio não conseguiu abrir o WhatsApp Web antes." }
+          # Um TSPrint de mentira, fechado, na pasta de sempre: o botão da impressora tem que abrir ele.
+          New-Item -ItemType Directory -Force C:\Rede_Unilab\TSPrint | Out-Null
+          Add-Type -OutputAssembly C:\Rede_Unilab\TSPrint\TSPrint.exe -OutputType WindowsApplication -TypeDefinition 'public static class P { public static void Main() { System.Threading.Thread.Sleep(1800000); } }'
           $p = Start-Process "$env:ProgramFiles\WP Support Tools\WPSupportTools.exe" -PassThru
           Start-Sleep 15
           $p.Refresh()
@@ -96,9 +99,11 @@ jobs:
           $ok = $false
           for ($n = 0; $n -lt 60 -and -not $ok; $n++) { Start-Sleep 3; $ok = [bool](Clicar 'chamar suporte|Chamar o suporte') }
           if (-not $ok) { throw "O botão de chamar suporte não apareceu." }
+          "TSPrint aberto: $([bool](Get-Process TSPrint -ErrorAction SilentlyContinue))"
+          if (-not (Get-Process TSPrint -ErrorAction SilentlyContinue)) { throw "O botão terminou com o TSPrint fechado." }
           Start-Sleep 10
           $log = Get-Content "$env:LOCALAPPDATA\WPSupportTools\Logs\*.log" -Encoding UTF8
-          $log | Select-String 'Suporte:|Retorno|ERR'
+          $log | Select-String 'Suporte:|Retorno|ERR|TSPrint|Fim:'
           if (-not ($log | Select-String 'WhatsApp aberto com a mensagem pronta')) { throw "O WhatsApp não abriu." }
           if (-not ($log | Select-String 'mensagem pronta \(aba do navegador\)')) { throw "O programa não usou o WhatsApp que já estava aberto." }
           $depois = AbasDoWhatsApp; "Abas do WhatsApp depois: $depois"

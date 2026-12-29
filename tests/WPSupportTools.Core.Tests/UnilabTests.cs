@@ -311,8 +311,9 @@ public sealed class UnilabTests : IDisposable
         var report = await new SequenceRunner(isElevated: false)
             .RunAsync(PrintingFixSequence.Create(_fake.Build()), new DelegateRunEventSink(_ => { }));
 
-        Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         Assert.Empty(_fake.Processes.Started);
+        Assert.Equal(14, report.FailedStepIndex);   // e não diz que deu certo: com ele fechado, nada imprime
+        Assert.Equal("O UniLab está fechado.", report.Results[14].Message);
         Assert.Equal(ProcedureOutcome.NotNeeded, report.Results[13].Outcome);
         Assert.Contains("abra pelo atalho", report.Results[13].Message);
     }

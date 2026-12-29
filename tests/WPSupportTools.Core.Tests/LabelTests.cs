@@ -113,7 +113,7 @@ public sealed class LabelTests : IDisposable
 
                 Assert.True(report.Outcome == SequenceOutcome.Succeeded, string.Join(" | ", report.Results.Select(r => r.Message)));
                 Assert.Contains(report.Results, r => r.Message.Contains(paused ? "tirada da pausa" : "de volta para online"));
-                Assert.Equal("A etiquetadora recebeu a etiqueta de teste.", report.Results[^1].Message);
+                Assert.Equal("A etiquetadora recebeu a etiqueta de teste.", report.Results[^2].Message);
             }
     }
 
@@ -576,7 +576,7 @@ public sealed class LabelTests : IDisposable
         var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
 
         // Ajusta todas, mas não diz que deu certo: a etiqueta de teste não saiu de nenhuma.
-        Assert.Equal(report.Results.Count - 1, report.FailedStepIndex);
+        Assert.Equal(report.Results.Count - 2, report.FailedStepIndex);
         Assert.Contains("Todas serão ajustadas", report.Results[0].Message);
         foreach (var name in new[] { PontaoCopy, PontaoOriginal })
         {

@@ -29,6 +29,7 @@ internal sealed class FakePlatform : IDisposable
         Modules.Printing.PrintingConstants.SpoolerSettleDelay = TimeSpan.Zero;
         Modules.Printing.Correction.Procedures.ClearSpoolFilesProcedure.LockedFileGracePeriod = TimeSpan.Zero;
         Modules.Printing.Correction.Procedures.ReconnectSharedPrinterProcedure.RetryDelay = TimeSpan.Zero;
+        Modules.Printing.Correction.Procedures.ConfirmTSPrintOpenProcedure.SettleDelay = TimeSpan.Zero;
         Services.OnStart = () =>
         {
             Queue.Unreadable = false;

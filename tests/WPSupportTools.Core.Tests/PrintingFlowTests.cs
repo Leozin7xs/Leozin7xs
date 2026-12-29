@@ -29,7 +29,7 @@ public sealed class PrintingFlowTests : IDisposable
 
     // Índices: 0 verificar fila, 1 cancelar, 2 parar, 3 limpar arquivos, 4 iniciar, 5 cancelar restantes,
     //          6 reconectar compartilhada, 7 conferir, 8 comunicação, 9 voltar para online, 10 conexão do TSPrint, 11 impressora A4 no TSPrint,
-    //          12 verificar TSPrint, 13 abrir TSPrint.
+    //          12 verificar TSPrint, 13 abrir TSPrint, 14 conferir se ficou aberto.
 
     [Fact]
     public async Task Stuck_queue_cancels_jobs_and_restarts_spooler_with_a_single_elevation()
@@ -48,7 +48,8 @@ public sealed class PrintingFlowTests : IDisposable
             [ProcedureOutcome.Success, ProcedureOutcome.Success, ProcedureOutcome.Success, ProcedureOutcome.Success,
              ProcedureOutcome.Success, ProcedureOutcome.Success, ProcedureOutcome.NotNeeded, ProcedureOutcome.Success,
              ProcedureOutcome.NotNeeded, ProcedureOutcome.NotNeeded,
-             ProcedureOutcome.NotNeeded, ProcedureOutcome.NotNeeded, ProcedureOutcome.NotNeeded, ProcedureOutcome.NotNeeded],
+             ProcedureOutcome.NotNeeded, ProcedureOutcome.NotNeeded, ProcedureOutcome.Success, ProcedureOutcome.NotNeeded,
+             ProcedureOutcome.Success],
             Outcomes(report));
     }
 

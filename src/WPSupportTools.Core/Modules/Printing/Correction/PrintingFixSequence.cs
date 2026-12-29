@@ -16,7 +16,7 @@ namespace WPSupportTools.Core.Modules.Printing.Correction;
 ///            como offline, ou tirar a fila da pausa); conferir a conexão do TSPrint com o servidor da WP (e configurar, se estiver fora do padrão);
 ///            conferir se a impressora A4 do TSPrint (pasta "root") existe e está funcionando; se não,
 ///            e houver exatamente uma outra funcionando, trocar no TSPrint.
-///    Se NÃO estava travada: ver se o TSPrint está aberto; se não estiver, abrir.
+///    Sempre: ver se o TSPrint está aberto; se não estiver, abrir. No fim, conferir se ficou aberto.
 /// </code>
 /// Para mudar a ordem, adicionar ou remover etapas, altere apenas a lista abaixo.
 /// </summary>
@@ -51,18 +51,16 @@ public static class PrintingFixSequence
             new ConfigureTSPrintServerProcedure(platform),
             new SelectTSPrintDocumentPrinterProcedure(platform),
 
-            // Fila normal
-            new ConditionalProcedure(new CheckTSPrintProcedure(platform), OnlyIfQueueNormal),
-            new ConditionalProcedure(new StartTSPrintProcedure(platform),
-                s => OnlyIfQueueNormal(s) ?? (s.IsSet(PrintingState.TSPrintRunning)
-                    ? "Não necessário: o TSPrint já está aberto."
-                    : null)),
+            // Sempre, também depois de destravar a fila: sem o TSPrint aberto, nada do UniLab imprime.
+            new CheckTSPrintProcedure(platform),
+            new ConditionalProcedure(new StartTSPrintProcedure(platform), OnlyIfTSPrintClosed),
+            new ConfirmTSPrintOpenProcedure(platform),
         ],
         transferableStateKeys: [PrintingState.TargetPrinters]);
 
     internal static string? OnlyIfQueueStuck(RunState state) =>
         state.IsSet(PrintingState.QueueNeedsReset) ? null : "Não necessário: a fila não está travada.";
 
-    internal static string? OnlyIfQueueNormal(RunState state) =>
-        state.IsSet(PrintingState.QueueNeedsReset) ? "Não necessário: a fila foi reiniciada." : null;
+    internal static string? OnlyIfTSPrintClosed(RunState state) =>
+        state.IsSet(PrintingState.TSPrintRunning) ? "Não necessário: o TSPrint já está aberto." : null;
 }
