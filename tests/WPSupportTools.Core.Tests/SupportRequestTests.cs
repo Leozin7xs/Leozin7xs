@@ -51,6 +51,20 @@ public sealed class SupportRequestTests
     }
 
     [Fact]
+    public void Open_whatsapp_program_gets_the_same_conversation_and_text() =>
+        Assert.Equal(Full.Link("5551999998888").Replace("https://web.whatsapp.com/", "whatsapp://"), Full.AppLink("5551999998888"));
+
+    [Fact]
+    public void Screen_shows_the_message_without_the_bold_marks()
+    {
+        var lines = Full.Lines.ToList();
+        Assert.Equal(("", "Olá! Preciso de ajuda do suporte."), lines[0]);
+        Assert.Equal(("Unidade: ", "Menino Deus (Widal)"), lines[1]);
+        Assert.Equal(7, lines.Count);
+        Assert.DoesNotContain(lines, l => (l.Label + l.Text).Contains('*'));
+    }
+
+    [Fact]
     public void Even_a_huge_error_fits_in_the_address_windows_accepts() =>
         Assert.True((Full with { Unit = new UnitInfo("Santa Helena", new string('ã', 60)), Happened = new string('é', 5000) }).Link("5551999998888").Length < 2000);
 

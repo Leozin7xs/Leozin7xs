@@ -50,6 +50,16 @@ public sealed partial record SupportRequest(
     /// <summary>Direto no WhatsApp Web, que é o que as unidades usam (o wa.me abriria uma página a mais no caminho).</summary>
     public string Link(string number) => $"https://web.whatsapp.com/send?phone={number}&text={Uri.EscapeDataString(Message)}";
 
+    /// <summary>O mesmo pedido, para o programa do WhatsApp (o da Microsoft Store).</summary>
+    public string AppLink(string number) => $"whatsapp://send?phone={number}&text={Uri.EscapeDataString(Message)}";
+
+    /// <summary>A mensagem para mostrar na tela, sem os asteriscos que o WhatsApp usa para o negrito.</summary>
+    public IEnumerable<(string Label, string Text)> Lines =>
+        from line in Message.Split('\n')
+        where line.Length > 0
+        let match = LabeledLine().Match(line)
+        select match.Success ? (match.Groups[1].Value + " ", match.Groups[2].Value) : ("", line);
+
     /// <summary>Resposta de "rustdesk --get-id". Null se não for um ID (ex.: uma mensagem de erro).</summary>
     public static string? ReadRustDeskId(string output) => RustDeskIdFormat().IsMatch(output.Trim()) ? output.Trim() : null;
 
@@ -58,6 +68,9 @@ public sealed partial record SupportRequest(
         var line = Spaces().Replace(LogRedactor.Redact(text).Replace("*", ""), " ").Trim();
         return line.Length <= MaxHappened ? line : line[..MaxHappened].TrimEnd() + "...";
     }
+
+    [GeneratedRegex(@"^\*(.+?:)\* (.*)$")]
+    private static partial Regex LabeledLine();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

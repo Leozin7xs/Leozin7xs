@@ -25,7 +25,7 @@ public static class ComputerModule
                 SequenceId: SlowId,
                 IconGlyph: "",
                 ResolvedText: "Melhorou",
-                NotResolvedText: "Continua lento — chamar suporte"),
+                NotResolvedText: "Continua lento, chamar o suporte"),
         ]);
 
     public static MaintenanceSequence CreateSlow() => CreateSlow(PlatformServices.Windows);

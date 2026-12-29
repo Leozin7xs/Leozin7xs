@@ -39,9 +39,10 @@
     <AssemblyMetadata Include="SupportWhatsApp" Value="$(SupportWhatsApp)" />
   </ItemGroup>
 
-  <!-- Logos dos laboratórios (cabeçalho e escolha da unidade). -->
+  <!-- Logos dos laboratórios (cabeçalho e escolha da unidade) e a fonte Plus Jakarta Sans (licença em Assets/Fonts/OFL.txt). -->
   <ItemGroup>
     <Resource Include="Assets\Labs\*.png" />
+    <Resource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>
 
   <ItemGroup>

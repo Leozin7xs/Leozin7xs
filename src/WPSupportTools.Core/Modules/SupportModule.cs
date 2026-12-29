@@ -11,7 +11,7 @@ public enum SupportActionKind
 /// mostra uma pergunta com opções (<see cref="Choices"/>), cada uma com sua sequência.
 /// </summary>
 /// <param name="IconGlyph">Caractere da fonte Segoe MDL2 Assets / Segoe Fluent Icons.</param>
-/// <param name="CompletionHint">Orientação exibida ao final (ex.: "Tente imprimir novamente.").</param>
+/// <param name="CompletionHint">Orientação exibida ao final (ex.: "Tente imprimir agora.").</param>
 /// <param name="Input">Pergunta feita antes de executar (ex.: a licença do UniLab).</param>
 /// <param name="ResolvedText">Botão de "deu certo", nos diagnósticos.</param>
 /// <param name="NotResolvedText">Botão de "não deu certo", nos diagnósticos.</param>
@@ -22,10 +22,10 @@ public sealed record SupportAction(
     string? SequenceId,
     string IconGlyph,
     IReadOnlyList<SupportAction>? Choices = null,
-    string CompletionHint = "Tente imprimir novamente.",
+    string CompletionHint = "Tente imprimir agora.",
     InputPrompt? Input = null,
     string ResolvedText = "Funcionou",
-    string NotResolvedText = "Não funcionou — chamar suporte");
+    string NotResolvedText = "Não funcionou, chamar o suporte");
 
 /// <summary>
 /// Pergunta feita antes de executar a sequência. A resposta, já validada e normalizada por

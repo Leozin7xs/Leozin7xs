@@ -6,13 +6,41 @@
         Title="WP Support Tools - Área do técnico"
         Width="1080" Height="700" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource WindowBrush}"
+        Background="{DynamicResource WindowBrush}"
         FontFamily="{StaticResource UiFont}"
-        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextFormattingMode="Ideal"
         UseLayoutRounding="True">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
+
+        <!-- Abas: só o texto, com um traço embaixo da que está aberta -->
+        <Style TargetType="TabItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="Transparent" BorderThickness="0,0,0,3" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter x:Name="Label" ContentSource="Header" TextElement.FontWeight="SemiBold"
+                                              TextElement.Foreground="{DynamicResource MutedTextBrush}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SoftBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TealBrush}" />
+                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="Row" TargetType="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -39,12 +67,12 @@
                 <StackPanel>
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="12" Margin="8,0,0,0"
-                                   Foreground="{StaticResource TextBrush}" />
+                                   Foreground="{DynamicResource TextBrush}" />
                         <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"
-                                   Foreground="{StaticResource TextBrush}" />
+                                   Foreground="{DynamicResource TextBrush}" />
                     </DockPanel>
                     <ProgressBar x:Name="Share" Value="{Binding PercentOfParent, Mode=OneWay}" Maximum="100" Height="4" BorderThickness="0"
-                                 Margin="0,4,0,0" Background="{StaticResource BorderBrush}" Foreground="#C2540A" />
+                                 Margin="0,4,0,0" Background="{DynamicResource BorderBrush}" Foreground="#C2540A" />
                 </StackPanel>
             </DockPanel>
             <DataTemplate.Triggers>
@@ -60,28 +88,28 @@
             <StackPanel>
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="12" Margin="8,0,0,0"
-                               Foreground="{StaticResource TextBrush}" />
+                               Foreground="{DynamicResource TextBrush}" />
                     <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"
-                               Foreground="{StaticResource TextBrush}" />
+                               Foreground="{DynamicResource TextBrush}" />
                 </DockPanel>
                 <TextBlock Text="{Binding Parent.FullPath}" FontSize="11" TextTrimming="CharacterEllipsis"
-                           Foreground="{StaticResource MutedTextBrush}" />
+                           Foreground="{DynamicResource MutedTextBrush}" />
             </StackPanel>
         </DataTemplate>
 
         <!-- Remover apps: caixa de marcar, nome, de onde é e o resultado -->
         <DataTemplate x:Key="AppRowTemplate" DataType="{x:Type t:AppRow}">
-            <Border Padding="10,7" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Border Padding="10,7" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                 <DockPanel>
                     <TextBlock x:Name="Result" DockPanel.Dock="Right" Text="{Binding Result}" FontSize="12" MaxWidth="380"
                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" TextAlignment="Right"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" VerticalContentAlignment="Center"
                               AutomationProperties.Name="{Binding Name}">
                         <StackPanel Margin="6,0,0,0">
-                            <TextBlock x:Name="AppName" Text="{Binding Name}" FontSize="13" Foreground="{StaticResource TextBrush}"
+                            <TextBlock x:Name="AppName" Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource TextBrush}"
                                        TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource MutedTextBrush}"
+                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </CheckBox>
@@ -89,10 +117,10 @@
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Failed}" Value="True">
-                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource DangerBrush}" />
+                    <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource DangerBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Removed}" Value="True">
-                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                    <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                     <Setter TargetName="AppName" Property="TextDecorations" Value="Strikethrough" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -100,26 +128,26 @@
 
         <!-- Instalar programas: caixa de marcar, para que serve e a situação -->
         <DataTemplate x:Key="SetupRowTemplate" DataType="{x:Type t:SetupRow}">
-            <Border Padding="10,9" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Border Padding="10,9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                 <DockPanel>
                     <TextBlock x:Name="Result" DockPanel.Dock="Right" Text="{Binding Result}" FontSize="12" MaxWidth="460"
                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" TextAlignment="Right"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" VerticalContentAlignment="Center"
                               AutomationProperties.Name="{Binding Name}">
                         <StackPanel Margin="6,0,0,0">
-                            <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{StaticResource TextBrush}" />
-                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource MutedTextBrush}" />
+                            <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
                         </StackPanel>
                     </CheckBox>
                 </DockPanel>
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Failed}" Value="True">
-                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource DangerBrush}" />
+                    <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource DangerBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsInstalled}" Value="True">
-                    <Setter TargetName="Result" Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                    <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -131,11 +159,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Background="{StaticResource AccentBrush}" Padding="24,16">
+        <Border Background="{StaticResource NavyBrush}" Padding="28,20">
             <StackPanel>
-                <TextBlock Text="Área do técnico" FontSize="20" FontWeight="SemiBold" Foreground="White" />
+                <TextBlock Text="Área do técnico" FontSize="22" FontWeight="ExtraBold" Foreground="White" />
                 <TextBlock Text="Mapa do disco (só leitura), remover apps e instalar programas. Nada sai sem você confirmar." FontSize="13"
-                           Foreground="#D6E4F3" Margin="0,2,0,0" />
+                           Foreground="#B9C6E6" Margin="0,2,0,0" />
             </StackPanel>
         </Border>
 
@@ -159,21 +187,21 @@
                 <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Content="Cancelar" Command="{Binding CancelCommand}"
                         Padding="16,8" Margin="10,0,0,0" FontSize="13"
                         Visibility="{Binding IsScanning, Converter={StaticResource BoolVisibility}}" />
-                <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" Margin="16,0,0,0"
+                <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" Margin="16,0,0,0"
                            VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
 
             <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="4" BorderThickness="0" Margin="0,14,0,0" VerticalAlignment="Top"
-                         Background="{StaticResource BorderBrush}" Foreground="{StaticResource AccentBrush}"
+                         Background="{DynamicResource BorderBrush}" Foreground="{DynamicResource AccentBrush}"
                          Visibility="{Binding IsScanning, Converter={StaticResource BoolVisibility}}" />
 
             <!-- Onde estou + legenda -->
             <DockPanel Grid.Row="1" Margin="0,12,0,8" Visibility="{Binding HasResult, Converter={StaticResource BoolVisibility}}">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="12" Height="12" CornerRadius="2" Background="#1F6FCC" />
-                    <TextBlock Text="Pastas" FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="6,0,14,0" />
+                    <TextBlock Text="Pastas" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,14,0" />
                     <Border Width="12" Height="12" CornerRadius="2" Background="#C2540A" />
-                    <TextBlock Text="Arquivos" FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="6,0,0,0" />
+                    <TextBlock Text="Arquivos" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0" />
                 </StackPanel>
                 <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding UpCommand}" Padding="12,5" FontSize="12"
                         Content="Subir" />
@@ -187,7 +215,7 @@
                                 <Button Style="{StaticResource LinkButton}" FontSize="13" Padding="6,3" Content="{Binding Name}"
                                         Command="{Binding DataContext.EnterCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}" />
-                                <TextBlock Text="›" FontSize="13" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="›" FontSize="13" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -206,7 +234,7 @@
 
                 <Border Grid.Column="1" Style="{StaticResource Card}" Padding="6">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Bottom" FontSize="11" Margin="8,6,8,2" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
+                        <TextBlock DockPanel.Dock="Bottom" FontSize="11" Margin="8,6,8,2" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
                                    Text="Dois cliques: abre a pasta no mapa ou mostra o arquivo no Explorador." />
                         <TabControl BorderThickness="0" Background="Transparent">
                             <TabItem Header="Nesta pasta" Padding="12,6">
@@ -240,12 +268,12 @@
                     <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding StopCommand}" Padding="16,8"
                             Margin="10,0,0,0" FontSize="13" Content="Parar"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
-                    <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" Margin="16,0,0,0"
+                    <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" Margin="16,0,0,0"
                                VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
 
                 <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="4" BorderThickness="0" Margin="0,14,0,0"
-                             Background="{StaticResource BorderBrush}" Foreground="{StaticResource AccentBrush}"
+                             Background="{DynamicResource BorderBrush}" Foreground="{DynamicResource AccentBrush}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
 
                 <Border Grid.Row="2" Style="{StaticResource Card}" Padding="6" Margin="0,14,0,0"
@@ -253,17 +281,17 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="4,0">
                             <TextBlock Text="Lixo conhecido: já vem marcado" FontSize="14" FontWeight="SemiBold" Margin="6,8,0,4"
-                                       Foreground="{StaticResource TextBrush}" Visibility="{Binding HasJunk, Converter={StaticResource BoolVisibility}}" />
+                                       Foreground="{DynamicResource TextBrush}" Visibility="{Binding HasJunk, Converter={StaticResource BoolVisibility}}" />
                             <ItemsControl ItemsSource="{Binding Junk}" ItemTemplate="{StaticResource AppRowTemplate}" Focusable="False" />
                             <TextBlock Text="Outros: marque o que quiser remover" FontSize="14" FontWeight="SemiBold" Margin="6,18,0,4"
-                                       Foreground="{StaticResource TextBrush}" Visibility="{Binding HasOther, Converter={StaticResource BoolVisibility}}" />
+                                       Foreground="{DynamicResource TextBrush}" Visibility="{Binding HasOther, Converter={StaticResource BoolVisibility}}" />
                             <ItemsControl ItemsSource="{Binding Other}" ItemTemplate="{StaticResource AppRowTemplate}" Focusable="False" />
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
 
                 <TextBlock Grid.Row="3" Text="{Binding ProtectedText}" FontSize="12" Margin="2,8,0,0" TextWrapping="Wrap"
-                           Foreground="{StaticResource MutedTextBrush}" />
+                           Foreground="{DynamicResource MutedTextBrush}" />
             </Grid>
         </TabItem>
 
@@ -285,12 +313,12 @@
                     <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding StopCommand}" Padding="16,8"
                             FontSize="13" Content="Parar"
                             Visibility="{Binding IsInstalling, Converter={StaticResource BoolVisibility}}" />
-                    <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" Margin="16,0,0,0"
+                    <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" Margin="16,0,0,0"
                                VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
 
                 <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="4" BorderThickness="0" Margin="0,14,0,0"
-                             Background="{StaticResource BorderBrush}" Foreground="{StaticResource AccentBrush}"
+                             Background="{DynamicResource BorderBrush}" Foreground="{DynamicResource AccentBrush}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
 
                 <Border Grid.Row="2" Style="{StaticResource Card}" Padding="6" Margin="0,14,0,0" VerticalAlignment="Top"
@@ -305,7 +333,7 @@
                             Margin="16,0,0,0" FontSize="12" Content="Copiar configuração do RustDesk"
                             ToolTip="Só se o RustDesk não aceitar sozinho: é colar em Configurações, Rede"
                             Visibility="{Binding ShowCopyRustDesk, Converter={StaticResource BoolVisibility}}" />
-                    <TextBlock FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
+                    <TextBlock FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
                                Text="Fora desta lista: o UniLab tem botão próprio na tela inicial, e o Office precisa da licença de vocês." />
                 </DockPanel>
             </Grid>

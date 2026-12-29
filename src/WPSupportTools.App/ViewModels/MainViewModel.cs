@@ -14,6 +14,8 @@ using WPSupportTools.Core.Telemetry;
 using WPSupportTools.Core.Service;
 using WPSupportTools.Core.Updates;
 using WPSupportTools.App.Service;
+using WPSupportTools.App.Support;
+using WPSupportTools.App.Themes;
 using WPSupportTools.App.Elevation;
 
 namespace WPSupportTools.App.ViewModels;
@@ -32,6 +34,17 @@ public enum Screen
     Escalated,
 }
 
+/// <summary>Cor da tela de resultado.</summary>
+public enum ResultTone
+{
+    Good,
+    Attention,
+    Bad,
+}
+
+/// <summary>Uma linha da mensagem do suporte, como aparece na tela.</summary>
+public sealed record SupportLine(string Label, string Text);
+
 public sealed class MainViewModel : ObservableObject
 {
     private readonly IAppLog _log;
@@ -46,10 +59,13 @@ public sealed class MainViewModel : ObservableObject
     private bool _isBusy;
     private bool _isSimulation;
     private string _runTitle = "";
-    private string _failureTitle = "";
-    private string _failureMessage = "";
+    private ResultTone _resultTone;
+    private string _resultTitle = "";
+    private string _resultMessage = "";
+    private int _stepNumber;
+    private double _progress;
+    private bool _showSteps;
     private SupportAction? _choiceAction;
-    private string _completionHint = "";
     private SupportAction? _inputAction;
     private string _inputValue = "";
     private string _inputError = "";
@@ -84,6 +100,11 @@ public sealed class MainViewModel : ObservableObject
         RunAgainCommand = new RelayCommand(() => { if (CurrentAction is { } action) _ = RunAsync(action); }, () => !IsBusy);
         RestartCommand = new RelayCommand(RestartComputer, () => !IsBusy);
         UpdateCommand = new RelayCommand(() => _ = UpdateAsync(minimized: false), () => !IsBusy && !IsUpdating);
+        ToggleThemeCommand = new RelayCommand(() =>
+        {
+            AppTheme.Toggle();
+            OnPropertyChanged(nameof(ThemeText));
+        });
         TechnicianCommand = new RelayCommand(() => _ = OpenTechnicianAreaAsync(), () => !IsBusy && !_openingTechnician);
         RefreshInstallState();
 
@@ -174,7 +195,6 @@ public sealed class MainViewModel : ObservableObject
     }
 
     private bool _canInstall;
-    private string _installStatus = "";
 
     /// <summary>Mostra "Instalar neste computador" quando esta cópia não é a instalada com o serviço.</summary>
     public bool CanInstall
@@ -183,10 +203,13 @@ public sealed class MainViewModel : ObservableObject
         private set => SetProperty(ref _canInstall, value);
     }
 
-    public string InstallStatus
+    private string _footerText = "";
+
+    /// <summary>Código do PC (o mesmo do painel) e versão, para dizer ao suporte.</summary>
+    public string FooterText
     {
-        get => _installStatus;
-        private set => SetProperty(ref _installStatus, value);
+        get => _footerText;
+        private set => SetProperty(ref _footerText, value);
     }
 
     public ICommand InstallCommand { get; }
@@ -196,10 +219,8 @@ public sealed class MainViewModel : ObservableObject
         var installed = Installer.IsServiceInstalled();
         var fromInstallDir = Installer.IsRunningFromInstallDirectory();
         CanInstall = !(installed && fromInstallDir);
-        InstallStatus = installed && fromInstallDir
-            ? (Installer.IsServiceRunning() ? " · instalado, atualização automática" : " · instalado (serviço parado)") +
-              $" · PC {MachineId.ShortCode(MachineId.Current)}"   // o mesmo código do painel
-            : "";
+        FooterText = $"PC {MachineId.ShortCode(MachineId.Current)}, versão {AppInfo.Version}" +
+                     (installed && fromInstallDir && !Installer.IsServiceRunning() ? ", serviço parado" : "");
     }
 
     private async Task InstallAsync()
@@ -371,7 +392,9 @@ public sealed class MainViewModel : ObservableObject
 
     public event EventHandler? RequestClose;
 
-    public string VersionText => $"Versão {AppInfo.Version}";
+    public string ThemeText => AppTheme.IsDark ? "Usar modo claro" : "Usar modo escuro";
+
+    public ICommand ToggleThemeCommand { get; }
 
     public IReadOnlyList<SupportAction> Actions { get; }
 
@@ -380,8 +403,18 @@ public sealed class MainViewModel : ObservableObject
     public Screen CurrentScreen
     {
         get => _screen;
-        private set => SetProperty(ref _screen, value);
+        private set
+        {
+            if (!SetProperty(ref _screen, value))
+                return;
+            OnPropertyChanged(nameof(IsAskingInput));
+            OnPropertyChanged(nameof(IsAskingUnit));
+        }
     }
+
+    // O Enter confirma só a pergunta que está na tela.
+    public bool IsAskingInput => CurrentScreen == Screen.Input;
+    public bool IsAskingUnit => CurrentScreen == Screen.Setup;
 
     public bool IsBusy
     {
@@ -442,7 +475,13 @@ public sealed class MainViewModel : ObservableObject
     public Verdict? Verdict
     {
         get => _verdict;
-        private set => SetProperty(ref _verdict, value);
+        private set
+        {
+            if (!SetProperty(ref _verdict, value))
+                return;
+            OnPropertyChanged(nameof(IsProblem));
+            OnPropertyChanged(nameof(IsNotProblem));
+        }
     }
 
     public ICommand RunAgainCommand { get; }
@@ -472,29 +511,75 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Orientação final da ação executada (ex.: "Tente imprimir novamente.").</summary>
-    public string CompletionHint
-    {
-        get => _completionHint;
-        private set => SetProperty(ref _completionHint, value);
-    }
-
     public string RunTitle
     {
         get => _runTitle;
         private set => SetProperty(ref _runTitle, value);
     }
 
-    public string FailureTitle
+    /// <summary>Etapa em andamento, a partir de 1.</summary>
+    public int StepNumber
     {
-        get => _failureTitle;
-        private set => SetProperty(ref _failureTitle, value);
+        get => _stepNumber;
+        private set => SetProperty(ref _stepNumber, value);
     }
 
-    public string FailureMessage
+    /// <summary>Quanto já foi feito, de 0 a 1.</summary>
+    public double Progress
     {
-        get => _failureMessage;
-        private set => SetProperty(ref _failureMessage, value);
+        get => _progress;
+        private set => SetProperty(ref _progress, value);
+    }
+
+    // ---------------- Tela de resultado ----------------
+
+    public ResultTone ResultTone
+    {
+        get => _resultTone;
+        private set => SetProperty(ref _resultTone, value);
+    }
+
+    public string ResultTitle
+    {
+        get => _resultTitle;
+        private set => SetProperty(ref _resultTitle, value);
+    }
+
+    public string ResultMessage
+    {
+        get => _resultMessage;
+        private set => SetProperty(ref _resultMessage, value);
+    }
+
+    /// <summary>Mostra as etapas no lugar da resposta.</summary>
+    public bool ShowSteps
+    {
+        get => _showSteps;
+        set
+        {
+            if (!SetProperty(ref _showSteps, value))
+                return;
+            OnPropertyChanged(nameof(ShowAnswer));
+            OnPropertyChanged(nameof(ShowStepsText));
+        }
+    }
+
+    public bool ShowAnswer => !ShowSteps;
+
+    public string ShowStepsText => ShowSteps ? "Fechar etapas" : "Ver o que foi feito";
+
+    /// <summary>Diagnóstico que achou um problema para a pessoa resolver.</summary>
+    public bool IsProblem => Verdict?.Level == FindingLevel.Problem;
+
+    public bool IsNotProblem => !IsProblem;
+
+    private void ShowAnswerScreen(Screen screen, ResultTone tone, string title, string message)
+    {
+        ResultTone = tone;
+        ResultTitle = title;
+        ResultMessage = message;
+        ShowSteps = false;
+        CurrentScreen = screen;
     }
 
     public ICommand RunActionCommand { get; }
@@ -548,7 +633,6 @@ public sealed class MainViewModel : ObservableObject
         if (input is { } answer)
             sequence.Inputs[answer.Key] = answer.Value;
 
-        CompletionHint = action.CompletionHint;
         CurrentAction = action;
         Verdict = null;
         _sequence = sequence;
@@ -559,6 +643,9 @@ public sealed class MainViewModel : ObservableObject
         Steps.Clear();
         foreach (var step in sequence.Steps)
             Steps.Add(new StepViewModel(step.Id, step.DisplayName));
+        Progress = 0;
+        StepNumber = 0;
+        StepNumber = 1;
         CurrentScreen = Screen.Running;
 
         var dispatcher = Application.Current.Dispatcher;
@@ -595,10 +682,13 @@ public sealed class MainViewModel : ObservableObject
         {
             case StepStartedEvent started when IsKnownStep(started.Index, started.ProcedureId):
                 Steps[started.Index].MarkRunning();
+                StepNumber = started.Index + 1;
+                Progress = (started.Index + 0.5) / Steps.Count;
                 break;
 
             case StepFinishedEvent finished when IsKnownStep(finished.Index, finished.ProcedureId):
                 Steps[finished.Index].Apply(finished.Result);
+                Progress = (finished.Index + 1.0) / Steps.Count;
                 if (finished.Result.Outcome == ProcedureOutcome.NotConfigured)
                     IsSimulation = true;
                 break;
@@ -613,7 +703,13 @@ public sealed class MainViewModel : ObservableObject
         if (Verdict is not null)
         {
             SkipUnfinishedSteps();
-            CurrentScreen = Screen.Diagnosed;
+            var tone = Verdict.Level switch
+            {
+                FindingLevel.Problem => ResultTone.Bad,
+                FindingLevel.Attention => ResultTone.Attention,
+                _ => ResultTone.Good,
+            };
+            ShowAnswerScreen(Screen.Diagnosed, tone, Verdict.Title, Verdict.Message);
             return;
         }
 
@@ -621,24 +717,27 @@ public sealed class MainViewModel : ObservableObject
         {
             case SequenceOutcome.Succeeded:
             case SequenceOutcome.Simulated:
-                CurrentScreen = Screen.Completed;
+                // Orientação curta vai na pergunta ("Tente imprimir agora. Funcionou?"); a longa, embaixo.
+                var hint = CurrentAction?.CompletionHint ?? "";
+                if (hint.Length is > 0 and <= 30)
+                    ShowAnswerScreen(Screen.Completed, ResultTone.Good, $"{hint} Funcionou?", "A correção automática terminou.");
+                else
+                    ShowAnswerScreen(Screen.Completed, ResultTone.Good, "Pronto. Funcionou?", hint);
                 return;
 
             case SequenceOutcome.ElevationRequired:
-                FailureTitle = "Permissão de administrador necessária";
-                FailureMessage = report.Message ?? FailedStepText(sequence, report);
-                break;
+                SkipUnfinishedSteps();
+                ShowAnswerScreen(Screen.Failed, ResultTone.Bad, "Falta a permissão de administrador", report.Message ?? FailedStepText(sequence, report));
+                return;
 
             default:
-                FailureTitle = "Não foi possível concluir a correção";
-                FailureMessage = report.FailedStepIndex is not null
-                    ? FailedStepText(sequence, report)
-                    : report.Message ?? "Ocorreu um erro durante a manutenção.";
-                break;
+                SkipUnfinishedSteps();
+                ShowAnswerScreen(Screen.Failed, ResultTone.Bad, "Não deu para arrumar sozinho",
+                    report.FailedStepIndex is not null
+                        ? FailedStepText(sequence, report)
+                        : report.Message ?? "Ocorreu um erro durante a manutenção.");
+                return;
         }
-
-        SkipUnfinishedSteps();
-        CurrentScreen = Screen.Failed;
     }
 
     /// <summary>Qualquer etapa que tenha ficado "em andamento" não chegou a terminar.</summary>
@@ -668,6 +767,8 @@ public sealed class MainViewModel : ObservableObject
                 Core.Platform.PlatformServices.Windows.LabelMemory?.Confirm();
         }
 
+        if (!resolved && !HasSupportChat)
+            DescribeSupport("Chame o suporte de TI", "Diga que a correção automática já foi usada. O registro do que foi feito está na pasta de logs.");
         CurrentScreen = resolved ? Screen.Resolved : Screen.Escalated;
     }
 
@@ -685,6 +786,42 @@ public sealed class MainViewModel : ObservableObject
 
     public ICommand CallSupportCommand { get; }
 
+    private string _supportTitle = "";
+    private string _supportText = "";
+    private IReadOnlyList<SupportLine> _supportLines = [];
+
+    public string SupportTitle
+    {
+        get => _supportTitle;
+        private set => SetProperty(ref _supportTitle, value);
+    }
+
+    public string SupportText
+    {
+        get => _supportText;
+        private set => SetProperty(ref _supportText, value);
+    }
+
+    /// <summary>A mensagem que foi para o WhatsApp, para a pessoa conferir.</summary>
+    public IReadOnlyList<SupportLine> SupportLines
+    {
+        get => _supportLines;
+        private set
+        {
+            if (SetProperty(ref _supportLines, value))
+                OnPropertyChanged(nameof(HasSupportMessage));
+        }
+    }
+
+    public bool HasSupportMessage => SupportLines.Count > 0;
+
+    private void DescribeSupport(string title, string text, SupportRequest? request = null)
+    {
+        SupportTitle = title;
+        SupportText = text;
+        SupportLines = request is null ? [] : request.Lines.Select(line => new SupportLine(line.Label, line.Text)).ToList();
+    }
+
     /// <param name="happened">Como terminou; null = o mesmo da última vez, ou o motivo que está na tela.</param>
     private async Task CallSupportAsync(string? happened)
     {
@@ -692,21 +829,28 @@ public sealed class MainViewModel : ObservableObject
             return;
         _happened = happened ?? (CurrentScreen switch
         {
-            Screen.Failed => FailureMessage,
+            Screen.Failed => ResultMessage,
             Screen.Diagnosed when Verdict is not null => Verdict.Title,
             _ => _happened,
         });
         _openingSupport = true;
+        DescribeSupport("Abrindo o WhatsApp…", "Só um instante.");
+        CurrentScreen = Screen.Escalated;
         try
         {
             var request = new SupportRequest(Unit, ProblemTitle(), _happened, MachineId.ShortCode(MachineId.Current),
                 await ReadRustDeskIdAsync(), AppInfo.Version, DateTime.Now);
-            Process.Start(new ProcessStartInfo(request.Link(SupportNumber)) { UseShellExecute = true })?.Dispose();
-            _log.Write(LogLevel.Info, "Suporte: WhatsApp aberto com a mensagem pronta.");
+            var link = request.Link(SupportNumber);
+            var usedOpen = await Task.Run(() => UseOpenWhatsApp(link, request.AppLink(SupportNumber)));
+            if (usedOpen is null)
+                Process.Start(new ProcessStartInfo(link) { UseShellExecute = true })?.Dispose();
+            _log.Write(LogLevel.Info, $"Suporte: WhatsApp aberto com a mensagem pronta ({usedOpen ?? "não estava aberto: navegador"}).");
+            DescribeSupport("É só apertar enviar no WhatsApp", "A conversa com o suporte já está com esta mensagem:", request);
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
             _log.Write(LogLevel.Warning, $"Suporte: não deu para abrir o WhatsApp: {ex.Message}");
+            DescribeSupport("Chame o suporte de TI", "O WhatsApp não abriu. Chame do jeito de sempre e diga que a correção automática já foi usada.");
             MessageBox.Show("Não foi possível abrir o WhatsApp. Chame o suporte de TI do jeito de sempre.", AppInfo.Name,
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -714,6 +858,20 @@ public sealed class MainViewModel : ObservableObject
         {
             _openingSupport = false;
             CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>Qualquer problema aqui só faz abrir do jeito normal, no navegador.</summary>
+    private string? UseOpenWhatsApp(string link, string appLink)
+    {
+        try
+        {
+            return WhatsAppWindow.TryOpen(link, appLink);
+        }
+        catch (Exception ex)
+        {
+            _log.Write(LogLevel.Warning, $"Suporte: não deu para usar o WhatsApp já aberto: {ex.GetType().Name}: {ex.Message}");
+            return null;
         }
     }
 

@@ -321,7 +321,7 @@ pasta por um atalho e fazê-lo apagar outra coisa.
 **Resposta:** o diagnóstico termina numa resposta (`Verdict`), verde, amarela ou vermelha, em vez de "Correção
 concluída". Vermelha conta como falha no painel (com o log); amarela e verde perguntam se melhorou.
 
-## Área do técnico (link no rodapé, v0.8.1)
+## Área do técnico (em "Mais opções", v0.8.1)
 
 Pede a **senha da Área do técnico** (v0.9.0), depois da permissão de administrador do Windows. No `.exe`, que é
 público, vai só o resumo dela (PBKDF2-SHA256, 600 mil voltas), calculado pela compilação a partir do segredo
@@ -438,7 +438,7 @@ Recomendações de implantação:
 - Local: `%LOCALAPPDATA%\WPSupportTools\Logs\wpst-AAAAMMDD.log` (um arquivo por dia).
 - Registra: data/hora, versão, cada etapa (ID, nome, resultado), mensagem de erro, retorno do usuário.
 - Não registra nome de usuário, nome do computador, nomes de documentos nem dados pessoais.
-- Botão "Pasta de logs" no rodapé.
+- "Pasta de logs", em "Mais opções".
 
 Exemplo:
 
@@ -454,18 +454,32 @@ Exemplo:
 
 ## Chamar suporte pelo WhatsApp (v0.9.4)
 
-"Não funcionou — chamar suporte", a tela de falha e a resposta vermelha abrem o WhatsApp Web da funcionária na conversa
+"Não funcionou, chamar o suporte", a tela de falha e a resposta vermelha abrem o WhatsApp Web da funcionária na conversa
 do suporte, com a mensagem escrita (`SupportRequest`): unidade, problema, como terminou a correção, código do PC (o do
 painel), ID do RustDesk, versão e hora. O app **não envia**: ela confere e aperta enviar. Sem senha, licença nem usuário
 (`LogRedactor`). O número é o segredo `WPST_WHATSAPP` do GitHub, com DDD; sem ele o botão não aparece. Como o .exe é
 público, o número pode ser visto por quem abrir o arquivo.
+
+Desde a v0.9.6, se o WhatsApp já está aberto, o app usa esse em vez de abrir outro (`WhatsAppWindow.cs`):
+
+- **Programa da Microsoft Store:** recebe `whatsapp://send?...` na janela que já existe.
+- **Instalado pelo navegador (Chrome ou Edge):** a janela dele é fechada e reaberta já na conversa. Com ela aberta, o
+  WhatsApp Web ignora links de mensagem (só aproveita os de chamada).
+- **Aba do Chrome ou do Edge:** troca o endereço dessa aba.
+- **Fechado, em outro navegador, ou se algo falhar:** abre no navegador padrão, como antes. O log diz qual caso foi.
+
+## Visual (v0.9.6)
+
+Cores do Grupo WP e fonte Plus Jakarta Sans, dentro do `.exe`. Os modos claro e escuro têm as mesmas chaves em
+`Themes/Light.xaml` e `Themes/Dark.xaml`; quem usa cor usa `DynamicResource`. Segue o Windows até alguém escolher em
+"Mais opções" (fica em `%LOCALAPPDATA%\WPSupportTools\aparencia.txt`). A Área do técnico é sempre clara.
 
 ## Unidade e painel de resultados
 
 **Primeiro acesso:** o app pergunta o **laboratório** (Santa Helena, Widal ou Endocrimeta — lista fixa em
 `UnitInfo.Laboratories`) e o **nome da unidade** (digitado). O nome é padronizado ("menino   DEUS" → "Menino Deus")
 e guardado em `%ProgramData%\WPSupportTools\unidade.json` (vale para todos os usuários do PC; se não der para
-gravar lá, fica em `%LOCALAPPDATA%`). Aparece no cabeçalho; "Alterar unidade" no rodapé.
+gravar lá, fica em `%LOCALAPPDATA%`). Aparece no cabeçalho; "Alterar unidade" fica em "Mais opções".
 
 **Registros de uso** (para o painel): a cada atendimento o app guarda até dois registros, com o mesmo `atendimento_id`:
 

@@ -63,6 +63,20 @@ jobs:
         shell: powershell
         run: |
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          # O WhatsApp Web já aberto numa aba, com outra aba na frente: o programa tem que usar essa, e não abrir mais uma.
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          Start-Process $edge '--no-first-run https://web.whatsapp.com/ https://example.com'
+          Start-Sleep 15
+          $aba = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::TabItem)
+          function AbasDoWhatsApp {
+            $total = 0
+            foreach ($j in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+              if ($j.Current.ClassName -eq 'Chrome_WidgetWin_1') { $total += @($j.FindAll('Descendants', $aba) | Where-Object { $_.Current.Name -match 'WhatsApp' }).Count }
+            }
+            return $total
+          }
+          $antes = AbasDoWhatsApp; "Abas do WhatsApp antes: $antes"
+          if ($antes -ne 1) { throw "O ensaio não conseguiu abrir o WhatsApp Web antes." }
           $p = Start-Process "$env:ProgramFiles\WP Support Tools\WPSupportTools.exe" -PassThru
           Start-Sleep 15
           $p.Refresh()
@@ -86,6 +100,9 @@ jobs:
           $log = Get-Content "$env:LOCALAPPDATA\WPSupportTools\Logs\*.log" -Encoding UTF8
           $log | Select-String 'Suporte:|Retorno|ERR'
           if (-not ($log | Select-String 'WhatsApp aberto com a mensagem pronta')) { throw "O WhatsApp não abriu." }
+          if (-not ($log | Select-String 'mensagem pronta \(aba do navegador\)')) { throw "O programa não usou o WhatsApp que já estava aberto." }
+          $depois = AbasDoWhatsApp; "Abas do WhatsApp depois: $depois"
+          if ($depois -ne 1) { throw "O WhatsApp abriu de novo em vez de usar o que já estava aberto." }
           $p.Refresh(); if ($p.HasExited) { throw "O programa fechou sozinho." }
           Stop-Process $p -Force
 

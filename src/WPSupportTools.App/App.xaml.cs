@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using WPSupportTools.App.Elevation;
 using WPSupportTools.App.Service;
 using WPSupportTools.App.Technician;
+using WPSupportTools.App.Themes;
 using WPSupportTools.App.ViewModels;
 using WPSupportTools.Core;
 using WPSupportTools.Core.Execution;
@@ -115,6 +116,8 @@ public partial class App : Application
         _log = new FileAppLog();
         DispatcherUnhandledException += OnUnhandledException;
         new RunLogWriter(_log).ApplicationStarted();
+
+        AppTheme.ApplySaved();
 
         // Com o serviço instalado, as etapas de administrador não pedem senha; sem ele, usa o UAC.
         var viewModel = new MainViewModel(_log, new LocalSequenceExecutor(new ElevatedRunnerSelector(_log)),

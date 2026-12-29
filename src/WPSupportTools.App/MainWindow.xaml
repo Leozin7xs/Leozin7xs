@@ -3,13 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WPSupportTools.App"
         xmlns:vm="clr-namespace:WPSupportTools.App.ViewModels"
-        xmlns:core="clr-namespace:WPSupportTools.Core.Procedures;assembly=WPSupportTools.Core"
         Title="WP Support Tools"
-        Width="600" Height="720" MinWidth="520" MinHeight="620"
+        Width="560" Height="720" MinWidth="480" MinHeight="520"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource WindowBrush}"
+        Background="{DynamicResource WindowBrush}"
         FontFamily="{StaticResource UiFont}"
-        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextFormattingMode="Ideal"
         UseLayoutRounding="True">
 
     <Window.Resources>
@@ -17,28 +16,34 @@
         <local:LabLogoConverter x:Key="LabLogo" />
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
 
+        <Geometry x:Key="GrupoWpLogo">M114 263 c-83 -15 -129 -104 -93 -177 56 -110 222 -84 228 36 1 20 4 19 -50 19 -53 0 -51 0 -51 -12 0 -13 1 -13 32 -13 42 0 45 -2 32 -28 -43 -85 -178 -43 -175 55 3 88 105 128 168 66 12 -12 14 -12 22 -7 12 9 10 17 -9 33 -29 24 -69 35 -104 28z M938 264 c-12 -2 -16 -3 -23 -5 -104 -35 -118 -174 -23 -227 100 -56 217 40 181 148 -18 55 -81 94 -135 84z m41 -28 c105 -29 92 -184 -17 -194 -108 -10 -148 143 -49 188 7 3 11 5 26 8 5 2 33 0 40 -2z M1363 262 c-1 -2 -6 -11 -10 -21 -3 -9 -14 -36 -23 -59 -10 -23 -21 -51 -26 -62 -15 -40 -15 -40 -29 1 -5 12 -9 25 -11 30 -2 4 -8 22 -14 40 -26 74 -23 69 -37 69 -11 0 -14 -2 -14 -7 0 -7 85 -235 88 -237 5 -3 4 -5 42 89 35 87 32 80 34 83 6 6 4 11 47 -97 34 -84 33 -83 40 -70 3 6 84 230 84 232 0 5 -4 7 -14 7 -13 0 -12 1 -30 -49 -6 -18 -12 -36 -14 -40 -2 -5 -8 -23 -14 -40 -13 -38 -13 -39 -16 -40 -5 -2 -5 -2 -19 34 -15 36 -28 67 -41 101 -17 40 -18 42 -23 36z M287 258 l-3 -3 0 -114 c0 -133 -1 -121 13 -121 15 0 15 0 15 55 0 61 -3 61 45 -6 32 -46 31 -45 35 -47 6 -3 22 -3 25 0 4 4 6 1 -39 62 -30 42 -29 40 -13 46 65 23 57 113 -12 129 -16 3 -62 3 -66 -1z m64 -26 c37 -11 41 -63 6 -78 -13 -5 -38 -7 -43 -3 -4 4 -3 78 1 82 3 3 26 3 36 -1z M683 258 l-3 -3 0 -114 c0 -133 -1 -121 13 -121 15 0 15 0 15 56 0 55 -3 50 24 51 70 4 102 73 54 117 -18 15 -92 26 -103 14z m53 -23 c28 -2 42 -14 43 -38 1 -27 -13 -41 -46 -44 -26 -2 -25 -4 -25 41 0 43 0 43 17 41 1 0 6 0 11 0z M1567 258 l-3 -3 0 -114 c0 -133 -1 -121 13 -121 15 0 15 0 15 56 0 55 -3 50 24 51 70 4 102 73 54 117 -18 15 -92 26 -103 14z m53 -23 c28 -2 42 -14 43 -38 1 -27 -13 -41 -46 -44 -26 -2 -25 -4 -25 41 0 43 0 43 17 41 1 0 6 0 11 0z M463 257 c-4 -3 -5 -154 -1 -174 15 -89 153 -89 168 0 2 7 2 22 2 90 0 94 1 87 -13 87 -16 0 -15 5 -15 -91 0 -64 0 -79 -2 -84 -12 -57 -101 -57 -112 0 -2 7 -2 19 -2 85 0 81 0 84 -4 88 -5 3 -17 3 -21 -1z</Geometry>
+
         <!-- Uma linha da lista de etapas -->
         <DataTemplate x:Key="StepTemplate" DataType="{x:Type vm:StepViewModel}">
-            <Grid Margin="0,7">
+            <Grid Margin="0,6">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="32" />
+                    <ColumnDefinition Width="42" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock x:Name="Icon" Style="{StaticResource Icon}" FontSize="16"
-                           Text="&#xEA3A;" Foreground="{StaticResource SubtleTextBrush}"
-                           HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
-                           RenderTransformOrigin="0.5,0.5">
-                    <TextBlock.RenderTransform>
-                        <RotateTransform />
-                    </TextBlock.RenderTransform>
-                </TextBlock>
+                <Grid Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Ellipse x:Name="Empty" Stroke="{DynamicResource BorderBrush}" StrokeThickness="2" />
+                    <Ellipse x:Name="Disc" Fill="{DynamicResource SuccessSoftBrush}" Visibility="Collapsed" />
+                    <TextBlock x:Name="Icon" Style="{StaticResource Icon}" FontSize="13" Text="&#xE73E;" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource SuccessBrush}" Visibility="Collapsed" />
+                    <Path x:Name="Arc" Data="M 14,2 A 12,12 0 0 1 26,14" Stroke="{DynamicResource TealBrush}" StrokeThickness="4"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="28" Height="28" Visibility="Collapsed"
+                          RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform />
+                        </Path.RenderTransform>
+                    </Path>
+                </Grid>
 
-                <StackPanel Grid.Column="1">
-                    <TextBlock x:Name="Name" Text="{Binding Name}" FontSize="14"
-                               Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="Message" Text="{Binding Message}" FontSize="12" Margin="0,2,0,0"
-                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                <StackPanel Grid.Column="1" Margin="0,4,0,0">
+                    <TextBlock x:Name="Name" Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Message" Text="{Binding Message}" FontSize="13" Margin="0,2,0,0"
+                               Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
 
@@ -47,16 +52,16 @@
                     <Setter TargetName="Message" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static vm:StepStatus.Running}">
-                    <Setter TargetName="Icon" Property="Text" Value="&#xE895;" />
-                    <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource AccentBrush}" />
-                    <Setter TargetName="Name" Property="Foreground" Value="{StaticResource TextBrush}" />
-                    <Setter TargetName="Name" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Empty" Property="StrokeThickness" Value="4" />
+                    <Setter TargetName="Arc" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextBrush}" />
+                    <Setter TargetName="Name" Property="FontWeight" Value="Bold" />
                     <DataTrigger.EnterActions>
                         <BeginStoryboard x:Name="Spin">
                             <Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Icon"
+                                <DoubleAnimation Storyboard.TargetName="Arc"
                                                  Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                 From="0" To="360" Duration="0:0:1.2" RepeatBehavior="Forever" />
+                                                 From="0" To="360" Duration="0:0:1.1" RepeatBehavior="Forever" />
                             </Storyboard>
                         </BeginStoryboard>
                     </DataTrigger.EnterActions>
@@ -65,497 +70,445 @@
                     </DataTrigger.ExitActions>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static vm:StepStatus.Succeeded}">
-                    <Setter TargetName="Icon" Property="Text" Value="&#xE73E;" />
-                    <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource SuccessBrush}" />
-                    <Setter TargetName="Name" Property="Foreground" Value="{StaticResource TextBrush}" />
+                    <Setter TargetName="Disc" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Icon" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Empty" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static vm:StepStatus.Simulated}">
-                    <Setter TargetName="Icon" Property="Text" Value="&#xE73E;" />
-                    <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource WarningBrush}" />
-                    <Setter TargetName="Name" Property="Foreground" Value="{StaticResource TextBrush}" />
+                    <Setter TargetName="Disc" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource WarningSoftBrush}" />
+                    <Setter TargetName="Icon" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    <Setter TargetName="Empty" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static vm:StepStatus.Skipped}">
                     <Setter TargetName="Icon" Property="Text" Value="&#xE738;" />
+                    <Setter TargetName="Icon" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static vm:StepStatus.Failed}">
+                    <Setter TargetName="Disc" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource DangerSoftBrush}" />
                     <Setter TargetName="Icon" Property="Text" Value="&#xE711;" />
-                    <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource DangerBrush}" />
-                    <Setter TargetName="Name" Property="Foreground" Value="{StaticResource DangerBrush}" />
-                    <Setter TargetName="Name" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Icon" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                    <Setter TargetName="Empty" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                    <Setter TargetName="Name" Property="FontWeight" Value="Bold" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Um problema da lista: ícone, título, explicação e a seta -->
+        <DataTemplate x:Key="ActionRow">
+            <StackPanel>
+                <Border x:Name="Line" Height="1" Background="{DynamicResource BorderBrush}" Margin="10,1" />
+                <Button Style="{StaticResource RowButton}" AutomationProperties.Name="{Binding Title}"
+                        Command="{Binding DataContext.RunActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="17" Background="{StaticResource NavyBrush}" Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource Icon}" Text="{Binding IconGlyph}" FontSize="26" HorizontalAlignment="Center"
+                                       Foreground="{StaticResource NavyIconBrush}" />
+                        </Border>
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="14" Margin="12,0,2,0"
+                                   Foreground="{DynamicResource MutedTextBrush}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Description}" FontSize="13" Foreground="{DynamicResource MutedTextBrush}"
+                                       TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+                    <Setter TargetName="Line" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- Cabeçalho -->
-        <StackPanel>
-        <Border Background="{StaticResource AccentBrush}" Padding="32,26">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"
-                            Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}">
+        <!-- ============ Telas com cartão: início, pergunta, licença e unidade ============ -->
+        <Grid Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter='Home,Choose,Input,Setup'}">
+            <Border Background="{StaticResource NavyBrush}" Height="162" VerticalAlignment="Top" />
+            <DockPanel MaxWidth="640">
+                <DockPanel DockPanel.Dock="Top" Margin="30,24,30,22" Height="60">
                     <!-- Logo do laboratório num cartão branco (as logos têm fundo branco). -->
-                    <Border x:Name="HeaderLogo" Background="White" CornerRadius="8" Padding="10,6" HorizontalAlignment="Right">
-                        <Image Source="{Binding Unit.Laboratory, Converter={StaticResource LabLogo}}" Height="30" MaxWidth="190"
-                               Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                               ToolTip="{Binding Unit.Laboratory}" />
+                    <Border DockPanel.Dock="Right" Background="White" CornerRadius="12" Padding="14,9" VerticalAlignment="Center" Margin="16,0,0,0"
+                            Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}">
+                        <Image Source="{Binding Unit.Laboratory, Converter={StaticResource LabLogo}}" Height="34" MaxWidth="170"
+                               Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" ToolTip="{Binding Unit.Laboratory}" />
                     </Border>
-                    <TextBlock Text="{Binding Unit.Unit}" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,8,2,0"
-                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="210" />
-                </StackPanel>
-                <StackPanel>
-                    <TextBlock Text="WP Support Tools" FontSize="26" FontWeight="SemiBold" Foreground="White" />
-                    <TextBlock Text="Ferramentas de suporte técnico" FontSize="14" Foreground="#D6E4F3" Margin="0,4,0,0" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Unit.Unit, FallbackValue='WP Support Tools', TargetNullValue='WP Support Tools'}" FontSize="23"
+                                   FontWeight="ExtraBold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                            <TextBlock Text="Suporte do" FontSize="13" Foreground="{StaticResource NavySoftTextBrush}" VerticalAlignment="Center" />
+                            <Path Data="{StaticResource GrupoWpLogo}" Fill="{StaticResource NavySoftTextBrush}" Height="11" Width="69" Stretch="Uniform"
+                                  Margin="7,1,0,0" VerticalAlignment="Center" AutomationProperties.Name="Grupo WP">
+                                <Path.LayoutTransform><ScaleTransform ScaleY="-1" /></Path.LayoutTransform>
+                            </Path>
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
 
-        <!-- Aviso de atualização: só na tela inicial, para não atrapalhar uma correção em andamento. -->
-        <Grid Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Home}">
-        <Border Background="{StaticResource WarningSoftBrush}" Padding="32,12"
-                Visibility="{Binding HasUpdate, Converter={StaticResource BoolVisibility}}">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Atualizar agora" Padding="16,8"
-                        Margin="16,0,0,0" VerticalAlignment="Center" Command="{Binding UpdateCommand}" />
-                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE777;" FontSize="20" Margin="0,0,14,0"
-                           Foreground="{StaticResource WarningBrush}" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Nova atualização disponível" FontSize="14" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
-                    <TextBlock Text="Clique em Atualizar agora, ou feche e abra o aplicativo." FontSize="12" Margin="0,2,0,0"
-                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-        </Grid>
-        </StackPanel>
+                <!-- Rodapé -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="30,4,22,10">
+                    <ToggleButton x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Mais opções" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Instalar neste computador"
+                            Foreground="{DynamicResource SuccessBrush}" Command="{Binding InstallCommand}" Visibility="{Binding CanInstall, Converter={StaticResource BoolVisibility}}" />
+                    <TextBlock Text="{Binding FooterText}" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding FooterText}" />
+                </DockPanel>
 
-        <Grid Grid.Row="1" Margin="32,28">
+                <Grid Margin="22,0,22,6" VerticalAlignment="Top">
+                    <!-- A sombra fica num cartão de trás: aplicada no da frente, ela borraria as letras. -->
+                    <Border CornerRadius="22" Background="{DynamicResource SurfaceBrush}">
+                        <Border.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.16" Color="#0E1A3E" /></Border.Effect>
+                    </Border>
+                    <Border CornerRadius="22" Background="{DynamicResource SurfaceBrush}">
+                        <ScrollViewer x:Name="CardScroll" Style="{StaticResource Scroll}">
+                            <Grid Margin="16,24,16,14">
 
-            <!-- ======================= Pergunta antes de executar (ex.: licença) ======================= -->
-            <StackPanel VerticalAlignment="Center"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Input}">
-                <TextBlock Style="{StaticResource Heading}" Text="{Binding InputAction.Input.Question}" TextWrapping="Wrap" />
-                <TextBlock Style="{StaticResource Body}" Margin="0,6,0,22" Text="{Binding InputAction.Input.Help}" TextWrapping="Wrap" />
-
-                <Border CornerRadius="8" BorderThickness="2" BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource SurfaceBrush}">
-                    <TextBox x:Name="InputBox" Text="{Binding InputValue, UpdateSourceTrigger=PropertyChanged}" FontSize="16"
-                             Padding="10,10" BorderThickness="0" Background="Transparent" MaxLength="80" />
-                </Border>
-                <TextBlock Style="{StaticResource Body}" FontSize="12" Margin="2,6,0,0" Text="{Binding InputAction.Input.Example}" />
-
-                <TextBlock Text="{Binding InputError}" Foreground="{StaticResource DangerBrush}" FontSize="13" FontWeight="SemiBold"
-                           TextWrapping="Wrap" Margin="0,14,0,0" />
-
-                <Button Style="{StaticResource PrimaryButton}" Content="Continuar" Command="{Binding ConfirmInputCommand}"
-                        IsDefault="True" Margin="0,16,0,0" />
-                <Button Style="{StaticResource LinkButton}" Content="Voltar" Command="{Binding BackHomeCommand}"
-                        HorizontalAlignment="Center" Margin="0,8,0,0" />
-            </StackPanel>
-
-            <!-- ======================= Primeiro acesso: unidade ======================= -->
-            <StackPanel VerticalAlignment="Center"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Setup}">
-                <TextBlock Style="{StaticResource Heading}" Text="Qual é a sua unidade?" />
-                <TextBlock Style="{StaticResource Body}" Margin="0,6,0,22"
-                           Text="Preencha uma vez só. Assim o suporte sabe de qual unidade vêm os atendimentos." />
-
-                <TextBlock Text="Laboratório" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,8" />
-                <ListBox ItemsSource="{Binding Laboratories}" SelectedItem="{Binding SelectedLaboratory}"
-                         BorderThickness="0" Background="Transparent" Margin="0,0,0,20"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Rows="1" />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="Margin" Value="0,0,8,0" />
-                            <Setter Property="Cursor" Value="Hand" />
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Box" CornerRadius="8" BorderThickness="2" Padding="10,14"
-                                                Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}">
-                                            <StackPanel>
-                                                <Image Source="{Binding Converter={StaticResource LabLogo}}" Height="34"
-                                                       Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,2,0,8" />
-                                                <TextBlock x:Name="Label" Text="{Binding}" FontSize="13" TextAlignment="Center"
-                                                           TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                                <!-- Início -->
+                                <StackPanel Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Home}">
+                                    <!-- Aviso de atualização: só aqui, para não atrapalhar uma correção em andamento. -->
+                                    <Border Background="{DynamicResource WarningSoftBrush}" CornerRadius="14" Padding="16,12" Margin="0,-8,0,16" Visibility="{Binding HasUpdate, Converter={StaticResource BoolVisibility}}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Atualizar agora" Padding="16,9"
+                                                    FontSize="13" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding UpdateCommand}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Nova atualização disponível" FontSize="14" FontWeight="Bold"
+                                                           Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                                                <TextBlock Text="Ou feche e abra o aplicativo." FontSize="13" Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
                                             </StackPanel>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                            </Trigger>
-                                            <!-- Fundo continua branco no selecionado (as logos têm fundo branco). -->
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="Box" Property="BorderThickness" Value="3" />
-                                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                                <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
-                                                <Setter TargetName="Label" Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                </ListBox>
-
-                <TextBlock Text="Nome da unidade" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,8" />
-                <Border CornerRadius="8" BorderThickness="2" BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource SurfaceBrush}">
-                    <TextBox x:Name="UnitNameBox" Text="{Binding UnitName, UpdateSourceTrigger=PropertyChanged}" FontSize="16"
-                             Padding="10,10" BorderThickness="0" Background="Transparent" MaxLength="60" />
-                </Border>
-                <TextBlock Style="{StaticResource Body}" FontSize="12" Margin="2,6,0,0"
-                           Text="Ex.: Medplex, Menino Deus, Santa Mônica, Matriz" />
-
-                <TextBlock Text="{Binding UnitError}" Foreground="{StaticResource DangerBrush}" FontSize="13" FontWeight="SemiBold"
-                           TextWrapping="Wrap" Margin="0,14,0,0" />
-
-                <Button Style="{StaticResource PrimaryButton}" Content="Salvar" Command="{Binding SaveUnitCommand}"
-                        IsDefault="True" Margin="0,16,0,0" />
-                <Button Style="{StaticResource LinkButton}" Content="Cancelar" Command="{Binding CancelUnitCommand}"
-                        HorizontalAlignment="Center" Margin="0,8,0,0"
-                        Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}" />
-            </StackPanel>
-
-            <!-- ======================= Tela inicial ======================= -->
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-8,-8,-24,-8" Padding="8,8,24,8"
-                          Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Home}">
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Style="{StaticResource Heading}" Text="Qual é o problema?" Margin="0,0,0,14" />
-                    <ItemsControl ItemsSource="{Binding Actions}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource TileButton}" Margin="0,0,0,10"
-                                        Command="{Binding DataContext.RunActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        CommandParameter="{Binding}">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="{Binding IconGlyph}"
-                                                   FontSize="26" Margin="0,0,16,0" />
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Title}" FontSize="17" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding Description}" FontSize="12" FontWeight="Normal"
-                                                       Foreground="#D6E4F3" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ======================= Pergunta (ex.: etiquetadora) ======================= -->
-            <StackPanel VerticalAlignment="Center"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Choose}">
-                <TextBlock Style="{StaticResource Heading}" Text="{Binding ChoiceAction.Title}" />
-                <TextBlock Style="{StaticResource Body}" Text="O que está acontecendo?" Margin="0,6,0,20" />
-                <ItemsControl ItemsSource="{Binding ChoiceAction.Choices}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Style="{StaticResource SecondaryButton}" Margin="0,0,0,12" Padding="20,16"
-                                    HorizontalContentAlignment="Left"
-                                    Command="{Binding DataContext.RunActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    CommandParameter="{Binding}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding IconGlyph}" FontSize="22"
-                                               Foreground="{StaticResource AccentBrush}" Margin="0,0,16,0" />
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" FontSize="16" />
-                                        <TextBlock Text="{Binding Description}" FontSize="12" FontWeight="Normal"
-                                                   Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" />
-                                    </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Heading}" Text="Qual é o problema?" Margin="10,0,10,8" />
+                                    <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource ActionRow}" Focusable="False" />
                                 </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Style="{StaticResource LinkButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}"
-                        HorizontalAlignment="Center" Margin="0,8,0,0" />
-            </StackPanel>
 
-            <!-- ============ Execução / Concluído / Falha ============ -->
-            <Grid Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter='Running,Completed,Failed,Diagnosed'}">
+                                <!-- Pergunta (ex.: etiquetadora) -->
+                                <StackPanel Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Choose}">
+                                    <TextBlock Style="{StaticResource Heading}" Text="{Binding ChoiceAction.Title}" Margin="10,0" />
+                                    <TextBlock Style="{StaticResource Body}" Text="O que está acontecendo?" Margin="10,6,10,8" />
+                                    <ItemsControl ItemsSource="{Binding ChoiceAction.Choices}" ItemTemplate="{StaticResource ActionRow}" Focusable="False" />
+                                    <Button Style="{StaticResource LinkButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}"
+                                            HorizontalAlignment="Center" Margin="0,10,0,0" />
+                                </StackPanel>
+
+                                <!-- Pergunta antes de executar (ex.: licença) -->
+                                <StackPanel Margin="10,0" Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Input}">
+                                    <TextBlock Style="{StaticResource Heading}" Text="{Binding InputAction.Input.Question}" />
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,8,0,20" Text="{Binding InputAction.Input.Help}" />
+                                    <Border Style="{StaticResource FieldBorder}">
+                                        <TextBox x:Name="InputBox" Style="{StaticResource FieldBox}" MaxLength="80"
+                                                 Text="{Binding InputValue, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="{Binding InputAction.Input.Question}" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Body}" FontSize="13" Margin="2,6,0,0" Text="{Binding InputAction.Input.Example}" />
+                                    <TextBlock Text="{Binding InputError}" Foreground="{DynamicResource DangerBrush}" FontSize="14" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive" />
+                                    <Button Style="{StaticResource PrimaryButton}" Content="Continuar" Command="{Binding ConfirmInputCommand}"
+                                            FontSize="16" MinHeight="52" Margin="0,12,0,0">
+                                        <Button.IsDefault><Binding Path="IsAskingInput" /></Button.IsDefault>
+                                    </Button>
+                                    <Button Style="{StaticResource LinkButton}" Content="Voltar" Command="{Binding BackHomeCommand}"
+                                            HorizontalAlignment="Center" Margin="0,8,0,0" />
+                                </StackPanel>
+
+                                <!-- Primeiro acesso: unidade -->
+                                <StackPanel Margin="10,0" Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Setup}">
+                                    <TextBlock Style="{StaticResource Heading}" Text="Qual é a sua unidade?" />
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,8,0,18"
+                                               Text="Preencha uma vez só. Assim o suporte sabe de qual unidade vêm os atendimentos." />
+                                    <TextBlock Text="Laboratório" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                    <ListBox ItemsSource="{Binding Laboratories}" SelectedItem="{Binding SelectedLaboratory}"
+                                             BorderThickness="0" Background="Transparent" Margin="0,0,0,20"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Margin" Value="0,0,8,0" />
+                                                <Setter Property="Cursor" Value="Hand" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="Box" CornerRadius="14" BorderThickness="2" Padding="10,14"
+                                                                    Background="White" BorderBrush="{DynamicResource BorderBrush}">
+                                                                <StackPanel>
+                                                                    <Image Source="{Binding Converter={StaticResource LabLogo}}" Height="34"
+                                                                           Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,2,0,8" />
+                                                                    <TextBlock x:Name="Label" Text="{Binding}" FontSize="13" TextAlignment="Center"
+                                                                               TextWrapping="Wrap" Foreground="#53617F" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TealBrush}" />
+                                                                </Trigger>
+                                                                <!-- Fundo continua branco no selecionado (as logos têm fundo branco). -->
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="Box" Property="BorderThickness" Value="3" />
+                                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TealBrush}" />
+                                                                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                                                                    <Setter TargetName="Label" Property="Foreground" Value="#152247" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                    </ListBox>
+                                    <TextBlock Text="Nome da unidade" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                    <Border Style="{StaticResource FieldBorder}">
+                                        <TextBox x:Name="UnitNameBox" Style="{StaticResource FieldBox}" MaxLength="60"
+                                                 Text="{Binding UnitName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nome da unidade" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Body}" FontSize="13" Margin="2,6,0,0"
+                                               Text="Ex.: Medplex, Menino Deus, Santa Mônica, Matriz" />
+                                    <TextBlock Text="{Binding UnitError}" Foreground="{DynamicResource DangerBrush}" FontSize="14" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive" />
+                                    <Button Style="{StaticResource PrimaryButton}" Content="Salvar" Command="{Binding SaveUnitCommand}"
+                                            FontSize="16" MinHeight="52" Margin="0,12,0,0">
+                                        <Button.IsDefault><Binding Path="IsAskingUnit" /></Button.IsDefault>
+                                    </Button>
+                                    <Button Style="{StaticResource LinkButton}" Content="Cancelar" Command="{Binding CancelUnitCommand}"
+                                            HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}" />
+                                </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </DockPanel>
+
+            <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Top" StaysOpen="False" AllowsTransparency="True"
+                   PopupAnimation="Fade" IsOpen="{Binding IsChecked, ElementName=MoreButton, Mode=TwoWay}">
+                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="6"
+                        Margin="0,0,0,4" MinWidth="200" ButtonBase.Click="OnMenuItemClick">
+                    <StackPanel>
+                        <Button Style="{StaticResource MenuButton}" Content="{Binding ThemeText}" Command="{Binding ToggleThemeCommand}" />
+                        <Button Style="{StaticResource MenuButton}" Content="Alterar unidade" Command="{Binding ChangeUnitCommand}" Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}" />
+                        <Button Style="{StaticResource MenuButton}" Content="Área do técnico" Command="{Binding TechnicianCommand}" />
+                        <Button Style="{StaticResource MenuButton}" Content="Pasta de logs" Command="{Binding OpenLogsCommand}" />
+                    </StackPanel>
+                </Border>
+            </Popup>
+        </Grid>
+
+        <!-- ============ Corrigindo ============ -->
+        <DockPanel Margin="40,32,28,20" MaxWidth="560" Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Running}">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,12,18">
+                <Grid Width="168" Height="168" HorizontalAlignment="Center">
+                    <local:ProgressRing Value="{Binding Progress}" Track="{DynamicResource BorderBrush}" Fill="{DynamicResource TealBrush}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StepNumber}" FontSize="46" FontWeight="ExtraBold" TextAlignment="Center" LineHeight="48"
+                                   LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="{Binding Steps.Count, StringFormat='de {0} etapas'}" FontSize="14" TextAlignment="Center"
+                                   Foreground="{DynamicResource MutedTextBrush}" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Style="{StaticResource Heading}" Text="{Binding RunTitle}" TextAlignment="Center" Margin="0,20,0,0" />
+                <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" TextAlignment="Center"
+                           Text="Aguarde. Não desligue o computador nem feche esta janela." />
+            </StackPanel>
+            <ScrollViewer Style="{StaticResource Scroll}" Padding="0,0,16,0">
+                <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTemplate}" Focusable="False" />
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- ============ Resultado: a tela inteira leva a cor (verde, amarelo-escuro ou vermelho) ============ -->
+        <Border Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter='Completed,Failed,Diagnosed'}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{StaticResource GoodPageBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ResultTone}" Value="{x:Static vm:ResultTone.Attention}">
+                            <Setter Property="Background" Value="{StaticResource AttentionPageBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ResultTone}" Value="{x:Static vm:ResultTone.Bad}">
+                            <Setter Property="Background" Value="{StaticResource BadPageBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid Margin="44,36,44,30" MaxWidth="560">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Em andamento -->
-                <StackPanel Margin="0,0,0,16"
-                            Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Running}">
-                    <TextBlock Style="{StaticResource Heading}" Text="{Binding RunTitle}" />
-                    <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0"
-                               Text="Aguarde. Não desligue o computador nem feche esta janela." />
-                </StackPanel>
-
-                <!-- Concluído -->
-                <Border Style="{StaticResource Card}" Background="{StaticResource SuccessSoftBrush}" BorderBrush="Transparent"
-                        Margin="0,0,0,16"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Completed}">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE930;" FontSize="30"
-                                   Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Heading}" Text="Correção concluída" />
-                            <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0"
-                                       Text="Os procedimentos de manutenção foram executados." />
-                            <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextBrush}" Text="{Binding CompletionHint}" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-
-                <!-- Falha -->
-                <Border Style="{StaticResource Card}" Background="{StaticResource DangerSoftBrush}" BorderBrush="Transparent"
-                        Margin="0,0,0,16"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Failed}">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xEA39;" FontSize="30"
-                                   Foreground="{StaticResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,16,0" />
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Heading}" Text="{Binding FailureTitle}" />
-                            <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="{Binding FailureMessage}" />
-                            <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextBrush}" Text="Entre em contato com o suporte de TI." />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-
-                <!-- Resposta do diagnóstico -->
-                <Border Margin="0,0,0,16"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Diagnosed}">
-                    <Border.Style>
-                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
-                            <Setter Property="BorderBrush" Value="Transparent" />
-                            <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Attention}">
-                                    <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
-                                    <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" FontSize="30" VerticalAlignment="Top" Margin="0,2,16,0">
+                <DockPanel>
+                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Foreground="White" VerticalAlignment="Top"
+                                  IsChecked="{Binding ShowSteps}" Content="{Binding ShowStepsText}" />
+                    <Grid Width="84" Height="84" HorizontalAlignment="Left">
+                        <Ellipse Fill="White" />
+                        <TextBlock FontSize="38" HorizontalAlignment="Center"
+                                   Foreground="{Binding Background, RelativeSource={RelativeSource AncestorType=Border}}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                    <Setter Property="Text" Value="&#xE930;" />
-                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                    <Setter Property="Text" Value="&#xE73E;" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Attention}">
+                                        <DataTrigger Binding="{Binding ResultTone}" Value="{x:Static vm:ResultTone.Attention}">
                                             <Setter Property="Text" Value="&#xE7BA;" />
-                                            <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
                                         </DataTrigger>
-                                        <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
-                                            <Setter Property="Text" Value="&#xEA39;" />
-                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                        <DataTrigger Binding="{Binding ResultTone}" Value="{x:Static vm:ResultTone.Bad}">
+                                            <Setter Property="Text" Value="&#xE711;" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Heading}" Text="{Binding Verdict.Title}" />
-                            <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,6,0,0">
-                                <TextBlock Style="{StaticResource Body}" Foreground="{StaticResource TextBrush}"
-                                           Text="{Binding Verdict.Message}" />
-                            </ScrollViewer>
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
+                    </Grid>
+                </DockPanel>
 
-                <!-- Aviso de modo de simulação -->
-                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,16"
-                        Background="{StaticResource WarningSoftBrush}" BorderBrush="Transparent"
-                        Visibility="{Binding IsSimulation, Converter={StaticResource BoolVisibility}}">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="16"
-                                   Foreground="{StaticResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,10,0" />
-                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}"
-                                   Text="Uma ou mais etapas ainda não estão configuradas e foram apenas simuladas: nelas, nada foi alterado neste computador." />
-                    </DockPanel>
-                </Border>
+                <ScrollViewer Grid.Row="1" Style="{StaticResource Scroll}" Margin="0,16,-14,16" Padding="0,0,14,0" Visibility="{Binding ShowAnswer, Converter={StaticResource BoolVisibility}}">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource PageHeading}" Text="{Binding ResultTitle}" AutomationProperties.LiveSetting="Assertive" />
+                        <TextBlock Style="{StaticResource PageBody}" Text="{Binding ResultMessage}" Margin="0,14,0,0" />
+                        <Border Background="#33000000" CornerRadius="12" Padding="14,10" Margin="0,18,0,0" Visibility="{Binding IsSimulation, Converter={StaticResource BoolVisibility}}">
+                            <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="White"
+                                       Text="Uma ou mais etapas ainda não estão configuradas e foram apenas simuladas: nelas, nada foi alterado neste computador." />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
 
-                <!-- Lista de etapas -->
-                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="20,12">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <!-- O que foi feito, etapa por etapa -->
+                <Grid Grid.Row="1" Margin="0,16" Visibility="{Binding ShowSteps, Converter={StaticResource BoolVisibility}}">
+                    <Rectangle RadiusX="18" RadiusY="18" Fill="{DynamicResource SurfaceBrush}" />
+                    <ScrollViewer Style="{StaticResource Scroll}" Margin="20,12,6,12" Padding="0,0,14,0">
                         <ItemsControl ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTemplate}" Focusable="False" />
                     </ScrollViewer>
-                </Border>
+                </Grid>
 
-                <!-- Botões: concluído -->
-                <StackPanel Grid.Row="3" Margin="0,20,0,0"
-                            Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Completed}">
-                    <Button Style="{StaticResource SuccessButton}" Command="{Binding ResolvedCommand}" Padding="18,12">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" Margin="0,0,10,0" />
-                            <TextBlock Text="Funcionou" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource DangerOutlineButton}" Command="{Binding NotResolvedCommand}"
-                            Padding="18,12" Margin="0,10,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" Margin="0,0,10,0" />
-                            <TextBlock Text="Não funcionou — chamar suporte" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-
-                <!-- Botões: resposta do diagnóstico -->
-                <StackPanel Grid.Row="3" Margin="0,16,0,0"
-                            Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Diagnosed}">
-                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding RestartCommand}" Margin="0,0,0,10"
-                            Visibility="{Binding Verdict.SuggestRestart, Converter={StaticResource BoolVisibility}, FallbackValue=Collapsed}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" Margin="0,0,10,0" />
-                            <TextBlock Text="Reiniciar o computador" />
-                        </StackPanel>
-                    </Button>
-
-                    <!-- Há um problema para resolver: testar de novo depois de mexer no cabo, no roteador... -->
-                    <StackPanel>
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <Button Style="{StaticResource PrimaryButton}" Content="Testar de novo" Command="{Binding RunAgainCommand}" />
-                        <Button Style="{StaticResource DangerOutlineButton}" Command="{Binding CallSupportCommand}" Margin="0,10,0,0"
-                                Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" Margin="0,0,10,0" />
-                                <TextBlock Text="Não consegui resolver — chamar suporte" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}"
-                                Margin="0,10,0,0" />
+                <Grid Grid.Row="2">
+                    <!-- Correção concluída -->
+                    <StackPanel Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Completed}">
+                            <Button Style="{StaticResource PageButton}" Command="{Binding ResolvedCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="Funcionou" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PageOutlineButton}" Command="{Binding NotResolvedCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="Não funcionou, chamar o suporte" />
+                                </StackPanel>
+                            </Button>
                     </StackPanel>
 
-                    <StackPanel>
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Verdict.Level}" Value="{x:Static core:FindingLevel.Problem}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <Button Style="{StaticResource SuccessButton}" Content="{Binding CurrentAction.ResolvedText}"
-                                Command="{Binding ResolvedCommand}" />
-                        <Button Style="{StaticResource DangerOutlineButton}" Content="{Binding CurrentAction.NotResolvedText}"
-                                Command="{Binding NotResolvedCommand}" Margin="0,10,0,0" />
+                    <!-- Correção que parou no meio -->
+                    <StackPanel Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Failed}">
+                            <Button Style="{StaticResource PageButton}" Command="{Binding CallSupportCommand}" Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="Chamar o suporte no WhatsApp" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PageOutlineButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}" />
                     </StackPanel>
-                </StackPanel>
 
-                <!-- Botões: falha -->
-                <StackPanel Grid.Row="3" Margin="0,20,0,0"
-                            Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Failed}">
-                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding CallSupportCommand}" Margin="0,0,0,10"
-                            Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" Margin="0,0,10,0" />
-                            <TextBlock Text="Chamar o suporte no WhatsApp" />
+                    <!-- Resposta do diagnóstico -->
+                    <StackPanel Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Diagnosed}">
+                            <Button Style="{StaticResource PageButton}" Command="{Binding RestartCommand}" Margin="0,0,0,12" Visibility="{Binding Verdict.SuggestRestart, Converter={StaticResource BoolVisibility}, FallbackValue=Collapsed}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" FontSize="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="Reiniciar o computador" />
+                                </StackPanel>
+                            </Button>
+                        <!-- Há um problema para resolver: testar de novo depois de mexer no cabo, no roteador... -->
+                        <StackPanel Visibility="{Binding IsProblem, Converter={StaticResource BoolVisibility}}">
+                            <Button Style="{StaticResource PageButton}" Content="Testar de novo" Command="{Binding RunAgainCommand}" />
+                            <Button Style="{StaticResource PageOutlineButton}" Command="{Binding CallSupportCommand}" Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="Não consegui resolver, chamar o suporte" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PageLinkButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}" />
                         </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource SecondaryButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}" />
-                </StackPanel>
+                        <StackPanel Visibility="{Binding IsNotProblem, Converter={StaticResource BoolVisibility}}">
+                            <Button Content="{Binding CurrentAction.ResolvedText}" Command="{Binding ResolvedCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PageButton}">
+                                        <Style.Triggers>
+                                            <!-- Com "Reiniciar o computador" na tela, só ele fica em destaque. -->
+                                            <DataTrigger Binding="{Binding Verdict.SuggestRestart}" Value="True">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderBrush" Value="#99FFFFFF" />
+                                                <Setter Property="BorderThickness" Value="2" />
+                                                <Setter Property="Foreground" Value="White" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Style="{StaticResource PageOutlineButton}" Content="{Binding CurrentAction.NotResolvedText}"
+                                    Command="{Binding NotResolvedCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
             </Grid>
+        </Border>
 
-            <!-- ======================= Funcionou ======================= -->
-            <StackPanel VerticalAlignment="Center"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Resolved}">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE930;" FontSize="56" HorizontalAlignment="Center"
-                           Foreground="{StaticResource SuccessBrush}" />
-                <TextBlock Style="{StaticResource Heading}" Text="Que bom que funcionou!" TextAlignment="Center" Margin="0,18,0,0" />
-                <TextBlock Style="{StaticResource Body}" Text="Atendimento finalizado." TextAlignment="Center" Margin="0,8,0,0" />
-                <Button Style="{StaticResource PrimaryButton}" Content="Fechar" Command="{Binding CloseCommand}"
-                        Margin="0,32,0,0" Width="220" />
-                <Button Style="{StaticResource LinkButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}"
-                        HorizontalAlignment="Center" Margin="0,8,0,0" />
-            </StackPanel>
+        <!-- ============ Funcionou ============ -->
+        <Border Background="{StaticResource GoodPageBrush}" Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Resolved}">
+            <DockPanel Margin="44,36,44,30" MaxWidth="560">
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Button Style="{StaticResource PageButton}" Content="Fechar" Command="{Binding CloseCommand}" />
+                    <Button Style="{StaticResource PageOutlineButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource PageHeading}" Text="Que bom que funcionou!" />
+                    <TextBlock Style="{StaticResource PageBody}" Text="Atendimento finalizado. Pode voltar ao trabalho." Margin="0,14,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
-            <!-- ======================= Não funcionou ======================= -->
-            <StackPanel VerticalAlignment="Center"
-                        Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Escalated}">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE95B;" FontSize="52" HorizontalAlignment="Center"
-                           Foreground="{StaticResource AccentBrush}" />
-                <TextBlock Style="{StaticResource Heading}" TextAlignment="Center" Margin="0,18,0,0"
-                           Text="O problema não foi resolvido pelos procedimentos automáticos." />
-                <TextBlock Style="{StaticResource Body}" TextAlignment="Center" Margin="0,10,0,0" FontSize="15"
-                           Foreground="{StaticResource TextBrush}" Text="Entre em contato com o suporte de TI."
-                           Visibility="{Binding HasNoSupportChat, Converter={StaticResource BoolVisibility}}" />
-                <TextBlock Style="{StaticResource Body}" TextAlignment="Center" Margin="0,10,0,0" FontSize="15"
-                           Foreground="{StaticResource TextBrush}"
-                           Text="O WhatsApp vai abrir com a mensagem pronta para o suporte. É só apertar enviar."
-                           Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}" />
-                <Button Style="{StaticResource PrimaryButton}" Command="{Binding CallSupportCommand}" Margin="0,24,0,0" HorizontalAlignment="Center"
-                        Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" Margin="0,0,10,0" />
-                        <TextBlock Text="Abrir o WhatsApp de novo" />
-                    </StackPanel>
-                </Button>
-                <TextBlock Style="{StaticResource Body}" TextAlignment="Center" Margin="0,14,0,0" FontSize="12"
-                           Visibility="{Binding HasNoSupportChat, Converter={StaticResource BoolVisibility}}"
-                           Text="Informe ao suporte que a ferramenta automática já foi executada. O registro do que foi feito está na pasta de logs." />
-                <Button Style="{StaticResource SecondaryButton}" Content="Abrir pasta de logs" Command="{Binding OpenLogsCommand}"
-                        Margin="0,28,0,0" Width="220" />
-                <Button Style="{StaticResource LinkButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}"
-                        HorizontalAlignment="Center" Margin="0,8,0,0" />
-            </StackPanel>
-        </Grid>
-
-        <!-- Rodapé -->
-        <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="32,10"
-                Background="{StaticResource SurfaceBrush}">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Pasta de logs"
-                        Command="{Binding OpenLogsCommand}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Área do técnico"
-                        Command="{Binding TechnicianCommand}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Alterar unidade"
-                        Command="{Binding ChangeUnitCommand}"
-                        Visibility="{Binding HasUnit, Converter={StaticResource BoolVisibility}}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Instalar neste computador"
-                        Command="{Binding InstallCommand}"
-                        Visibility="{Binding CanInstall, Converter={StaticResource BoolVisibility}}" />
-                <TextBlock FontSize="12" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding VersionText, Mode=OneWay}" /><Run Text="{Binding InstallStatus, Mode=OneWay}" />
-                </TextBlock>
+        <!-- ============ Chamar o suporte ============ -->
+        <Border Background="{StaticResource NavyBrush}" Visibility="{Binding CurrentScreen, Converter={StaticResource ScreenVisibility}, ConverterParameter=Escalated}">
+            <DockPanel Margin="44,40,44,30" MaxWidth="560">
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Button Style="{StaticResource PageButton}" Content="Abrir o WhatsApp de novo" Command="{Binding CallSupportCommand}" Visibility="{Binding HasSupportChat, Converter={StaticResource BoolVisibility}}" />
+                    <Button Style="{StaticResource PageOutlineButton}" Content="Abrir pasta de logs" Command="{Binding OpenLogsCommand}" Visibility="{Binding HasNoSupportChat, Converter={StaticResource BoolVisibility}}" />
+                    <Button Style="{StaticResource PageOutlineButton}" Content="Voltar ao início" Command="{Binding BackHomeCommand}" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageHeading}" Text="{Binding SupportTitle}" AutomationProperties.LiveSetting="Assertive" />
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageBody}" Text="{Binding SupportText}" Margin="0,14,0,0" />
+                <ScrollViewer Style="{StaticResource Scroll}" Margin="0,18,-14,18" Padding="0,0,14,0" Visibility="{Binding HasSupportMessage, Converter={StaticResource BoolVisibility}}">
+                    <Grid VerticalAlignment="Center">
+                        <Border Background="#DDF3F0" CornerRadius="20,20,4,20" />
+                        <ItemsControl ItemsSource="{Binding SupportLines}" Focusable="False" Margin="24,20">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock FontSize="15" TextWrapping="Wrap" Foreground="#152247" Margin="0,3">
+                                        <Run Text="{Binding Label, Mode=OneWay}" FontWeight="Bold" /><Run Text="{Binding Text, Mode=OneWay}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 
         <!-- Cobre tudo enquanto o serviço troca o programa; depois a janela se abre de novo sozinha. -->
-        <Border Grid.RowSpan="3" Background="{StaticResource WindowBrush}"
-                Visibility="{Binding IsUpdating, Converter={StaticResource BoolVisibility}}">
-            <StackPanel VerticalAlignment="Center" Margin="32">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" FontSize="52" HorizontalAlignment="Center"
-                           Foreground="{StaticResource AccentBrush}" />
-                <TextBlock Style="{StaticResource Heading}" Text="Atualizando o aplicativo…" TextAlignment="Center" Margin="0,18,0,0" />
-                <TextBlock Style="{StaticResource Body}" Text="Leva alguns segundos. Ele abre de novo sozinho." TextAlignment="Center"
-                           Margin="0,8,0,0" />
+        <Border Background="{StaticResource NavyBrush}" Visibility="{Binding IsUpdating, Converter={StaticResource BoolVisibility}}">
+            <StackPanel VerticalAlignment="Center" Margin="44" MaxWidth="560">
+                <TextBlock Style="{StaticResource PageHeading}" Text="Atualizando o aplicativo…" />
+                <TextBlock Style="{StaticResource PageBody}" Text="Leva alguns segundos. Ele abre de novo sozinho." Margin="0,14,0,0" />
             </StackPanel>
         </Border>
     </Grid>

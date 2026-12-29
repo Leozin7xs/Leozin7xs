@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Modo escuro. As mesmas chaves existem nos dois arquivos; quem usa, usa DynamicResource. -->
+    <SolidColorBrush x:Key="WindowBrush" Color="#0B1430" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#132047" />
+    <SolidColorBrush x:Key="SoftBrush" Color="#1B2B5C" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#263872" />
+    <SolidColorBrush x:Key="TextBrush" Color="#EEF3FF" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#A9B8DB" />
+    <SolidColorBrush x:Key="SubtleTextBrush" Color="#A9B8DB" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#C9D7FF" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#1B2B5C" />
+    <SolidColorBrush x:Key="BrandBrush" Color="#14776D" />
+    <SolidColorBrush x:Key="TealBrush" Color="#3CC4B6" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#5AD3C6" />
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#15425A" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF9585" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#472234" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#F4C262" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#3F3340" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
+</ResourceDictionary>
