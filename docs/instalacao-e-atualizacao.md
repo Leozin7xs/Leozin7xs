@@ -84,8 +84,8 @@ vão direto para os segredos do GitHub (`WPST_SENHA_TECNICO` e `WPST_RUSTDESK`).
 2. Abra o `.exe` (pelo LDesk/Hashdesk, se for remoto) e clique em **"Instalar neste computador"**,
    no rodapé.
 3. Digite a senha de administrador **uma vez** quando o Windows pedir.
-4. Pronto: atalho na área de trabalho, serviço rodando. O rodapé passa a mostrar
-   "instalado, atualização automática".
+4. Pronto: atalho na área de trabalho, serviço rodando. O link "Instalar neste computador"
+   some do rodapé: é o sinal de que está instalado e se atualiza sozinho.
 
 Para reinstalar/atualizar a instalação à mão, repita os passos com um `.exe` mais novo.
 Log da instalação e do serviço: `C:\ProgramData\WPSupportTools\Logs\` (`instalacao-*.log`, `servico-*.log`).
