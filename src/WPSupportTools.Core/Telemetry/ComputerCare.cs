@@ -30,7 +30,14 @@ public sealed record ComputerCareReport(
     [property: JsonPropertyName("dias_ligado")] int UptimeDays,
     [property: JsonPropertyName("reinicio_pendente")] bool RestartPending,
     [property: JsonPropertyName("desligamentos")] int? PowerLosses,
-    [property: JsonPropertyName("telas_azuis")] int? BlueScreens);
+    [property: JsonPropertyName("telas_azuis")] int? BlueScreens,
+    [property: JsonPropertyName("apagou")] IReadOnlyList<ComputerCareReport.Outage>? PowerLossTimes)
+{
+    /// <param name="Off">Null = o Windows não guardou a hora.</param>
+    public sealed record Outage(
+        [property: JsonPropertyName("desligou")] DateTimeOffset? Off,
+        [property: JsonPropertyName("ligou")] DateTimeOffset On);
+}
 
 /// <summary>Mede o PC a cada 10 minutos e manda ao painel ao ligar e a cada 4 horas. Só lê; nunca lança por causa do painel.</summary>
 public sealed class ComputerCare(
@@ -43,6 +50,9 @@ public sealed class ComputerCare(
 
     /// <summary>Com menos de uma hora de medidas, um momento ruim pareceria um PC lento.</summary>
     private const int MinSamples = 6;
+
+    /// <summary>O painel aceita até 20; quem apaga mais do que isso já está mais do que explicado.</summary>
+    private const int MaxPowerLossTimes = 20;
     private const double BusyCpuPercent = 85;
     private const double FullMemoryPercent = 90;
     private const double GB = 1024.0 * 1024 * 1024;
@@ -111,7 +121,8 @@ public sealed class ComputerCare(
             hardware.IsHardDrive switch { true => "hd", false => "ssd", null => null }, hardware.IsFailing, worn.WearPercent, worn.DiskErrors,
             ToGB(disk?.TotalBytes), ToGB(disk?.FreeBytes), ToGB(memory?.TotalBytes),
             _samples < MinSamples ? null : (int)Math.Round(100.0 * _slowSamples / _samples),
-            (int)health.Uptime().TotalDays, health.RestartPending(), worn.PowerLosses, worn.BlueScreens);
+            (int)health.Uptime().TotalDays, health.RestartPending(), worn.PowerLosses?.Count, worn.BlueScreens,
+            worn.PowerLosses?.Take(MaxPowerLossTimes).Select(p => new ComputerCareReport.Outage(p.Off?.ToUniversalTime(), p.On.ToUniversalTime())).ToList());
 
         var result = await transport.SendAsync(JsonSerializer.Serialize(report), cancellationToken);
         if (result != SendResult.Sent)

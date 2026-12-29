@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.10):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.11):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -432,10 +432,13 @@ para dar para mudar os limites sem atualizar os computadores.
 | Espaço livre, HD ou SSD, memória, dias ligado, reinício pendente | os mesmos do "Computador lento" |
 | Lentidão | parte das medidas com processador ≥ 85% ou memória ≥ 90%; precisa de 1 h de medidas |
 | Apagou sozinho / tela azul | evento Kernel-Power 41 em 30 dias; com código de erro é tela azul, com o botão segurado não conta |
+| Hora em que apagou e em que ligou de novo (v0.9.11) | evento 6008 do mesmo religamento, pelos dados binários (o texto muda com o idioma); até 20 por PC |
 
-**Fonte:** o Windows não mede a fonte. Apagar sozinho várias vezes é só suspeita: pode ser ela, a tomada ou falta de luz.
-Muitos SSDs não informam o desgaste. Precisa da migração `20261228000000_saude_dos_computadores.sql` do painel; sem ela o
-serviço só tenta de novo mais tarde.
+**Fonte:** o Windows não mede a fonte. Apagar sozinho várias vezes é só suspeita: pode ser ela, a tomada, falta de luz ou
+alguém desligando no estabilizador. O painel separa pelos horários: religado logo em seguida, só no outro dia, ou junto com
+outro PC da unidade. **Dias ligado** conta desde o último *reinício*: com a Inicialização rápida, desligar não zera.
+Muitos SSDs não informam o desgaste. Precisa da migração `20261228000000_saude_dos_computadores.sql` do painel e, desde a
+v0.9.11, da `20261229120000_horarios_dos_desligamentos.sql`; sem elas o serviço só tenta de novo mais tarde.
 
 ## Licença do UniLab no painel (serviço, v0.9.10)
 
