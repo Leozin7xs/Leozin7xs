@@ -47,6 +47,8 @@ public static class LabelSequences
                 s => PrintingFixSequence.OnlyIfQueueNormal(s) ?? (s.IsSet(PrintingState.TSPrintRunning)
                     ? "Não necessário: o TSPrint já está aberto."
                     : null)),
+            // Só agora, com a fila já limpa: antes disso, soltaria as etiquetas antigas que estavam esperando.
+            new ConditionalProcedure(new BringPrinterOnlineProcedure(platform, zebras: true), PrintingState.OnlyIfHeldByWindows),
             new PrintTestLabelProcedure(platform),
         ],
         transferableStateKeys: [PrintingState.TargetPrinters]);
@@ -65,6 +67,7 @@ public static class LabelSequences
             new CheckLabelSizeProcedure(platform),
             new ConditionalProcedure(new FixLabelSizeProcedure(platform),
                 s => s.IsSet(LabelState.SizeNeedsFix) ? null : "Não necessário: o tamanho já está no padrão."),
+            new ConditionalProcedure(new BringPrinterOnlineProcedure(platform, zebras: true), PrintingState.OnlyIfHeldByWindows),
             new CalibrateLabelPrinterProcedure(platform),
             new ConfigureTSPrintServerProcedure(platform),
             new SelectTSPrintLabelPrinterProcedure(platform),

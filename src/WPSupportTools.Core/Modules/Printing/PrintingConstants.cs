@@ -87,6 +87,13 @@ public static class PrintingState
     /// <summary>Há impressora A4 que responde, mas o Windows a marca como offline.</summary>
     public const string FalseOffline = "printing.false-offline";
 
+    /// <summary>Há impressora com a fila em pausa ("Pausar impressão").</summary>
+    public const string Paused = "printing.paused";
+
+    /// <summary>O próprio Windows está segurando a impressão: offline por engano ou fila em pausa.</summary>
+    public static string? OnlyIfHeldByWindows(WPSupportTools.Core.Procedures.RunState state) =>
+        state.IsSet(FalseOffline) || state.IsSet(Paused) ? null : "Não necessário: nenhuma impressora em pausa nem offline por engano.";
+
     /// <summary>Impressoras A4 sem comunicação agora (nomes separados por quebra de linha).</summary>
     private const string WithoutCommunication = "printing.without-communication";
 

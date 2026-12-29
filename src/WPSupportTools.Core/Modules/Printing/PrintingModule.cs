@@ -30,14 +30,14 @@ public static class PrintingModule
                         Kind: SupportActionKind.Correcao,
                         SequenceId: LabelSequences.NotPrintingId,
                         IconGlyph: "",
-                        CompletionHint: "Saiu uma etiqueta de teste. Agora tente imprimir a etiqueta pelo UniLab."),
+                        CompletionHint: "Mandei uma etiqueta de teste. Se ela saiu, tente imprimir pelo UniLab. Se não saiu, veja se tem etiqueta no rolo e se a tampa está fechada."),
                     new SupportAction(
                         Title: "Sai desconfigurada",
                         Description: "A etiqueta sai cortada, torta, apagada ou fora do lugar.",
                         Kind: SupportActionKind.Correcao,
                         SequenceId: LabelSequences.MisconfiguredId,
                         IconGlyph: "",
-                        CompletionHint: "Confira a etiqueta de teste que acabou de sair. Depois tente imprimir pelo UniLab."),
+                        CompletionHint: "Confira a etiqueta de teste. Se ela saiu certa, tente imprimir pelo UniLab. Se não saiu, veja se tem etiqueta no rolo e se a tampa está fechada."),
                 ]),
         ]);
 }

@@ -37,6 +37,11 @@ public sealed class CheckLabelSizeProcedure(PlatformServices platform) : IProced
 
         context.State.Set(LabelState.SizeNeedsFix, wrong.Count > 0);
 
+        if (unknown.Count > 0)
+            context.State.Findings.Add(new Finding(FindingLevel.Attention, Finding.ComputerArea, "driver da etiquetadora desconhecido pelo app",
+                "Avise o suporte: o app não conhece o driver desta etiquetadora e só ajustou o tamanho. A escuridão e os " +
+                "gráficos precisam ser conferidos na mão."));
+
         // Driver que o app não conhece: o tamanho é conferido, mas o técnico precisa pôr os gráficos em "None" na mão.
         var manual = unknown.Count == 0 ? ""
             : $" Gráficos não conferidos em {string.Join(", ", unknown)}: driver que o app não conhece; confira na mão se está em None.";

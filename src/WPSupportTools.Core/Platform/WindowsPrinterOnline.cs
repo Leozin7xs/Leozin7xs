@@ -2,11 +2,15 @@ using System.Management;
 
 namespace WPSupportTools.Core.Platform;
 
-/// <summary>Tira o "offline" de uma impressora deste PC que está respondendo. Precisa de administrador.</summary>
+/// <summary>Tira o "offline" ou a pausa de uma impressora deste PC. Precisa de administrador.</summary>
 public interface IPrinterOnline
 {
     /// <returns>false se não havia nada para mudar.</returns>
     bool BringOnline(InstalledPrinter printer);
+
+    /// <summary>Desmarca "Pausar impressão" na janela da fila.</summary>
+    /// <returns>false se o Windows não aceitou.</returns>
+    bool Resume(InstalledPrinter printer);
 }
 
 /// <summary>
@@ -25,6 +29,22 @@ internal sealed class WindowsPrinterOnline : IPrinterOnline
         if (printer.PortAddress is null || (cleared && first))
             return cleared;
         return Change("SELECT * FROM Win32_TCPIPPrinterPort WHERE SNMPEnabled = TRUE", printer.PortName, "SNMPEnabled") || cleared;
+    }
+
+    public bool Resume(InstalledPrinter printer)
+    {
+        using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_Printer WHERE Local = TRUE");
+        using var found = searcher.Get();
+        var resumed = false;
+        foreach (var item in found.Cast<ManagementObject>())
+        {
+            using (item)
+            {
+                if (string.Equals(item["Name"] as string, printer.Name, StringComparison.OrdinalIgnoreCase))
+                    resumed = Convert.ToUInt32(item.InvokeMethod("Resume", null)) == 0;
+            }
+        }
+        return resumed;
     }
 
     /// <summary>Muda para falso a opção do item com esse nome.</summary>

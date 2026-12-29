@@ -17,6 +17,7 @@ internal static class SpoolerPrinterList
     private const uint AttributeNetwork = 0x00000010;
     private const uint AttributeWorkOffline = 0x00000400;
 
+    private const uint StatusPaused = 0x00000001;
     private const uint StatusPaperJam = 0x00000008;
     private const uint StatusPaperOut = 0x00000010;
     private const uint StatusOffline = 0x00000080;
@@ -70,7 +71,8 @@ internal static class SpoolerPrinterList
                     !network && usbPorts.TryGetValue(port, out var linked) ? linked : null,
                     network ? info.ServerName : null,
                     network ? info.ShareName : null,
-                    !network && portAddresses.TryGetValue(port, out var address) ? address : null));
+                    !network && portAddresses.TryGetValue(port, out var address) ? address : null,
+                    (info.Status & StatusPaused) != 0));
             }
             return printers;
         }

@@ -16,7 +16,13 @@ public sealed class LabelTests : IDisposable
     private readonly FakePlatform _fake = new();
     private readonly List<RunEvent> _events = [];
 
-    public LabelTests() => LocateLabelPrinterProcedure.ProbeWait = TimeSpan.FromMilliseconds(300);
+    public LabelTests()
+    {
+        LocateLabelPrinterProcedure.ProbeWait = TimeSpan.FromMilliseconds(300);
+        PrintTestLabelProcedure.DeliveryWait = TimeSpan.FromMilliseconds(100);
+        PrintTestLabelProcedure.CheckInterval = TimeSpan.FromMilliseconds(10);
+        BringPrinterOnlineProcedure.RefreshDelay = TimeSpan.Zero;
+    }
 
     public void Dispose() => _fake.Dispose();
 
@@ -52,6 +58,92 @@ public sealed class LabelTests : IDisposable
         Assert.Contains("xa", System.Text.Encoding.ASCII.GetString(ZebraModel.CalibrationCommand(ZebraLanguage.Epl)));
         Assert.StartsWith("^XA", System.Text.Encoding.ASCII.GetString(ZebraModel.TestLabel(ZebraLanguage.Zpl)));
         Assert.Contains("P1", System.Text.Encoding.ASCII.GetString(ZebraModel.TestLabel(ZebraLanguage.Epl)));
+    }
+
+    // ---------- Etiqueta de teste, pausa e offline por engano ----------
+
+    private InstalledPrinter ReadyZebra(bool offline = false, bool paused = false, string? problem = null, bool linked = true)
+    {
+        var zebra = new InstalledPrinter(Zd230, Zd230, "USB001", offline, true, problem, linked, IsPaused: paused);
+        _fake.Printers.Add(zebra);
+        _fake.Preferences.DevModes[Zd230] = FakePreferences.NewZebraDevMode(Zd230, 508, 254, 5);
+        _fake.Processes.ExistingFiles.Add(TSPrintExe);
+        // Em pausa, sem etiqueta ou offline, o documento fica parado na fila.
+        _fake.Raw.OnSend = name =>
+        {
+            if (_fake.Printers.Any(p => p.Name == name && (p.IsPaused || p.IsOffline || p.Problem is not null)))
+                _fake.Jobs.Add(new PrintJobInfo(name, PrintJobStatus.None, null));
+        };
+        return zebra;
+    }
+
+    private Task<SequenceReport> RunAsAdminAsync(Func<PlatformServices, MaintenanceSequence> create) =>
+        new SequenceRunner(isElevated: true).RunAsync(
+            create(_fake.Build() with { Online = new FakeOnline(_fake) }), new DelegateRunEventSink(_events.Add));
+
+    [Theory]
+    [InlineData("sem papel", "A etiquetadora está sem etiqueta")]
+    [InlineData("com a tampa aberta", "A etiquetadora está com a tampa aberta")]
+    public async Task Test_label_stuck_in_the_queue_is_never_called_done(string problem, string title)
+    {
+        ReadyZebra(problem: problem);
+        foreach (var create in new Func<PlatformServices, MaintenanceSequence>[] { LabelSequences.CreateNotPrinting, LabelSequences.CreateMisconfigured })
+        {
+            _fake.Jobs.Clear();
+            var report = await RunAsAdminAsync(create);
+
+            Assert.Equal(SequenceOutcome.Failed, report.Outcome);
+            var verdict = Verdict.From(create(_fake.Build()), report);
+            Assert.Equal(title, verdict?.Title);
+            Assert.Contains("etiqueta no rolo", verdict?.Message);
+        }
+    }
+
+    [Fact]
+    public async Task Paused_or_falsely_offline_zebra_is_released_before_the_test_label()
+    {
+        foreach (var create in new Func<PlatformServices, MaintenanceSequence>[] { LabelSequences.CreateNotPrinting, LabelSequences.CreateMisconfigured })
+            foreach (var paused in new[] { true, false })
+            {
+                _fake.Printers.Clear();
+                _fake.Jobs.Clear();
+                ReadyZebra(offline: !paused, paused: paused);
+
+                var report = await RunAsAdminAsync(create);
+
+                Assert.True(report.Outcome == SequenceOutcome.Succeeded, string.Join(" | ", report.Results.Select(r => r.Message)));
+                Assert.Contains(report.Results, r => r.Message.Contains(paused ? "tirada da pausa" : "de volta para online"));
+                Assert.Equal("A etiquetadora recebeu a etiqueta de teste.", report.Results[^1].Message);
+            }
+    }
+
+    [Fact]
+    public async Task Zebra_really_turned_off_still_says_so()
+    {
+        ReadyZebra(offline: true, linked: false);
+        Assert.Contains("desligada ou desconectada", (await RunAsAdminAsync(LabelSequences.CreateNotPrinting)).Results[0].Message);
+    }
+
+    [Fact]
+    public async Task Unknown_driver_is_told_to_support_and_not_only_in_the_steps()
+    {
+        ReadyZebra();
+        _fake.Preferences.DevModes[Zd230] = FakePreferences.NewDevMode(Zd230, 508, 254);
+        var report = await RunAsAdminAsync(LabelSequences.CreateMisconfigured);
+        Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
+        Assert.Contains("Avise o suporte", Assert.Single(report.Findings, f => f.Level == FindingLevel.Attention).Advice);
+    }
+
+    private sealed class FakeOnline(FakePlatform owner) : IPrinterOnline
+    {
+        public bool BringOnline(InstalledPrinter printer) => Set(printer, printer with { IsOffline = false });
+        public bool Resume(InstalledPrinter printer) => Set(printer, printer with { IsPaused = false });
+
+        private bool Set(InstalledPrinter old, InstalledPrinter now)
+        {
+            owner.Printers[owner.Printers.IndexOf(old)] = now;
+            return true;
+        }
     }
 
     // ---------- Escolha da etiquetadora ----------
@@ -483,7 +575,8 @@ public sealed class LabelTests : IDisposable
 
         var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
 
-        Assert.True(report.Outcome == SequenceOutcome.Succeeded, string.Join(" | ", report.Results.Select(r => r.Message)));
+        // Ajusta todas, mas não diz que deu certo: a etiqueta de teste não saiu de nenhuma.
+        Assert.Equal(report.Results.Count - 1, report.FailedStepIndex);
         Assert.Contains("Todas serão ajustadas", report.Results[0].Message);
         foreach (var name in new[] { PontaoCopy, PontaoOriginal })
         {

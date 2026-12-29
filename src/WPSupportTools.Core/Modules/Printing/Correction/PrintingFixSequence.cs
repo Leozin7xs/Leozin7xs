@@ -13,7 +13,7 @@ namespace WPSupportTools.Core.Modules.Printing.Correction;
 ///            impressora for compartilhada por outro computador e a fila não limpou, excluir e conectar de
 ///            novo; conferir se a fila ficou vazia.
 ///    Sempre: testar a comunicação com a impressora A4 (e voltar para online, se o Windows errou ao marcá-la
-///            como offline); conferir a conexão do TSPrint com o servidor da WP (e configurar, se estiver fora do padrão);
+///            como offline, ou tirar a fila da pausa); conferir a conexão do TSPrint com o servidor da WP (e configurar, se estiver fora do padrão);
 ///            conferir se a impressora A4 do TSPrint (pasta "root") existe e está funcionando; se não,
 ///            e houver exatamente uma outra funcionando, trocar no TSPrint.
 ///    Se NÃO estava travada: ver se o TSPrint está aberto; se não estiver, abrir.
@@ -44,8 +44,7 @@ public static class PrintingFixSequence
 
             // Sempre: a impressora responde (cabo USB, rede ou o computador que compartilha)?
             new CheckPrinterCommunicationProcedure(platform),
-            new ConditionalProcedure(new BringPrinterOnlineProcedure(platform),
-                s => s.IsSet(PrintingState.FalseOffline) ? null : "Não necessário: nenhuma impressora marcada como offline por engano."),
+            new ConditionalProcedure(new BringPrinterOnlineProcedure(platform), PrintingState.OnlyIfHeldByWindows),
 
             // Sempre: o TSPrint está conectado ao servidor da WP e imprime os documentos A4 numa impressora
             // que está funcionando?

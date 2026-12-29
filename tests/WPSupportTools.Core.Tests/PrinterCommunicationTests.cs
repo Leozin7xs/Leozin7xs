@@ -202,6 +202,47 @@ public sealed class PrinterCommunicationTests : IDisposable
             new Dictionary<string, string> { [PrintingState.FalseOffline] = "HP" }));
     }
 
+    // ---------- Fila em pausa ----------
+
+    [Fact]
+    public async Task Paused_queue_is_resumed_even_though_nothing_shows_an_error()
+    {
+        _fake.Printers.Add(Usb("Brother", linked: true) with { IsPaused = true });
+        _fake.Jobs.Add(new PrintJobInfo("Brother", PrintJobStatus.None, _fake.Now.AddMinutes(-20), 5));
+
+        var report = await RunAsync();
+
+        Assert.Contains("em pausa", report.Results[Communication].Message);
+        Assert.Equal("Brother: tirada da pausa.", report.Results[BringOnline].Message);
+        Assert.False(_fake.Printers.Single().IsPaused);
+        Assert.Empty(_fake.Queue.Cancelled);   // o documento que esperava sai; não é apagado
+    }
+
+    [Fact]
+    public async Task Paused_label_printer_and_shared_printer_are_left_alone_by_the_a4_button()
+    {
+        _fake.Printers.Add(Usb("Brother", linked: true) with { IsPaused = true });
+        _fake.Printers.Add(new("Zebra", "ZDesigner ZD220-203dpi ZPL", "USB002", false, false, UsbConnected: true, IsPaused: true));
+        _fake.Printers.Add(Shared("Samsung", "192.168.0.107") with { IsPaused = true });
+        _network.Open.Add(("192.168.0.107", 445));
+
+        await RunAsync();
+
+        Assert.Equal(["Brother"], _online.Asked);
+    }
+
+    [Fact]
+    public async Task Printer_that_stays_paused_is_not_reported_as_fixed()
+    {
+        _fake.Printers.Add(Usb("Brother", linked: true) with { IsPaused = true });
+        _online.Works = false;
+
+        var report = await RunAsync();
+
+        Assert.Equal(BringOnline, report.FailedStepIndex);
+        Assert.Contains("em pausa", report.Results[BringOnline].Message);
+    }
+
     private sealed class FakeOnline(FakePlatform owner) : IPrinterOnline
     {
         public List<string> Asked { get; } = [];
@@ -212,6 +253,14 @@ public sealed class PrinterCommunicationTests : IDisposable
             Asked.Add(printer.Name);
             if (Works)
                 owner.Printers[owner.Printers.IndexOf(printer)] = printer with { IsOffline = false };
+            return Works;
+        }
+
+        public bool Resume(InstalledPrinter printer)
+        {
+            Asked.Add(printer.Name);
+            if (Works)
+                owner.Printers[owner.Printers.IndexOf(printer)] = printer with { IsPaused = false };
             return Works;
         }
     }

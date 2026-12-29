@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.4):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.7):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -74,7 +74,7 @@ Procedimento manual da WP, definido em
 | 7 | Reconectando impressora compartilhada | `printing.reconnect-shared` | fila travada, ainda com documento e impressora compartilhada por outro computador | não |
 | 8 | Conferindo se a fila destravou | `printing.recheck-queue` | fila travada | não |
 | 9 | Testando a comunicação com a impressora | `printing.communication` | sempre | não |
-| 10 | Voltando a impressora para online | `printing.bring-online` | responde, mas o Windows a marca como offline | sim |
+| 10 | Liberando a impressora no Windows | `printing.bring-online` | fila em pausa, ou responde mas o Windows a marca como offline | sim |
 | 11 | Conferindo a conexão do TSPrint | `printing.tsprint-server` | sempre | não |
 | 12 | Conferindo a impressora A4 no TSPrint | `printing.tsprint-printer` | sempre | não |
 | 13 | Verificando o TSPrint | `printing.check-tsprint` | fila normal | não |
@@ -248,14 +248,22 @@ mesma escolha. Se todas estiverem offline, avisa
 | 2–3. Se o Windows não listou as impressoras: reiniciar o serviço de impressão e localizar de novo | 2–3. Idem |
 | 4. Fila **só da etiquetadora**: qualquer documento parado conta | 4. Conferindo tamanho (50,8 × 25,4 mm, retrato) e gráficos |
 | 5–11. Se houver: cancelar, parar spooler, limpar arquivos da Zebra, iniciar, cancelar restantes, reconectar compartilhada, conferir vazia | 5. Se fora do padrão: corrigir nas preferências do usuário |
-| 12. Conexão do TSPrint | 6. Calibrar (ZPL `~JC` / EPL `xa`) |
-| 13. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca | 7. Conexão do TSPrint |
-| 14–15. Se a fila estava normal: TSPrint aberto? | 8. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca |
-| 16. Etiqueta de teste | 9. Etiqueta de teste |
+| 12. Conexão do TSPrint | 6–7. Tirar da pausa ou do offline por engano; calibrar (ZPL `~JC` / EPL `xa`) |
+| 13. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca | 8. Conexão do TSPrint |
+| 14–15. Se a fila estava normal: TSPrint aberto? | 9. TSPrint imprimindo etiquetas nessa Zebra? Se não, troca |
+| 16. Tirar da pausa ou do offline por engano | 10. Etiqueta de teste |
+| 17. Etiqueta de teste | |
 
 **Serviço de impressão travado (v0.7.8):** se o Windows não responde ao listar as impressoras, a etapa 1 não falha:
 as etapas 2–3 reiniciam o serviço de impressão (parar e iniciar, sem apagar documentos) e procuram a etiquetadora
 de novo. Só se continuar travado o app pede para reiniciar o computador. Com a lista normal, 2–3 ficam "Não necessário".
+
+**Etiqueta de teste conferida (v0.9.7):** o app espera até 20 s a etiqueta sair da fila do Windows. Se não sair, falha com
+o motivo que o Windows der ("sem etiqueta", "com a tampa aberta") ou "A etiqueta de teste não saiu", o que conferir e
+"Testar de novo". Sair da fila quer dizer que a Zebra recebeu, não que imprimiu; por isso a tela ainda pergunta.
+**Fila em pausa:** os dois botões de impressora tiram a pausa, cada um só das suas impressoras (compartilhadas ficam de
+fora). A vigia do serviço não tira, porque alguém pode ter pausado de propósito. **Driver que o app não conhece**
+(ex.: ZD230 8.6.4): só o tamanho é ajustado, e isso aparece na tela final e na mensagem do suporte.
 
 A etiqueta de teste é enviada direto à impressora (RAW), porque a página de teste do Windows sai em branco
 no padrão WP. Se a etiqueta de teste sai e a do UniLab não, o problema está no TSPrint/UniLab.

@@ -33,6 +33,10 @@ public sealed class CheckPrinterCommunicationProcedure(PlatformServices platform
         if (documents.Count == 0)
             return ProcedureResult.NotNeeded("Nenhuma impressora A4 instalada neste computador.");
 
+        // Em pausa, os documentos esperam sem erro nenhum: a fila parece normal e nada sai.
+        var paused = documents.Where(p => p.IsPaused && !p.IsConnection).Select(p => p.Name).ToList();
+        context.State.Set(PrintingState.Paused, paused.Count > 0);
+
         var states = await Task.WhenAll(documents.Select(p => PrinterLink.CheckAsync(p, platform.Network, cancellationToken)));
         var checks = documents.Zip(states).ToList();
         foreach (var (printer, state) in checks)
@@ -54,6 +58,8 @@ public sealed class CheckPrinterCommunicationProcedure(PlatformServices platform
         var falseOffline = checks.Where(c => c.First.IsOffline && !c.First.IsConnection && c.Second == PrinterLinkState.Connected)
             .Select(c => c.First.Name).ToList();
         context.State.Set(PrintingState.FalseOffline, falseOffline.Count > 0);
+        if (paused.Count > 0)
+            return ProcedureResult.Ok($"{string.Join(", ", paused)}: a fila está em pausa no Windows.");
         if (falseOffline.Count > 0)
             return ProcedureResult.Ok($"{string.Join(", ", falseOffline)}: responde, mas o Windows a marcou como offline.");
 

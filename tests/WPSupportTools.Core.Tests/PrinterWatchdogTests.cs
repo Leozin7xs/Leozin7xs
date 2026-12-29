@@ -182,6 +182,7 @@ public sealed class PrinterWatchdogTests : IDisposable
     private sealed class FakeOnline : IPrinterOnline
     {
         public bool BringOnline(InstalledPrinter printer) => true;
+        public bool Resume(InstalledPrinter printer) => throw new InvalidOperationException("A vigia nunca tira da pausa sozinha.");
     }
 
     private sealed class ListLog : IAppLog

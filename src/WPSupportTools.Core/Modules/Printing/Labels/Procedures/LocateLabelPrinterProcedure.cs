@@ -21,7 +21,7 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool 
     public string Id => again ? "labels.locate-again" : "labels.locate";
     public string DisplayName => again ? "Localizando a etiquetadora de novo" : "Localizando a etiquetadora";
     public bool RequiresElevation => false;
-    public TimeSpan Timeout => ListTimeout + ProbeWait + TimeSpan.FromSeconds(10);
+    public TimeSpan Timeout => ListTimeout + ProbeWait + TimeSpan.FromSeconds(30);
 
     /// <summary>Quanto esperar as filas entregarem o comando de teste, quando há várias Zebras possíveis.</summary>
     internal static TimeSpan ProbeWait { get; set; } = TimeSpan.FromSeconds(8);
@@ -65,6 +65,7 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool 
         if (lastWorking is not null)
             context.Log($"Última etiquetadora que funcionou neste computador: '{lastWorking}'.");
 
+        printers = await WithoutFalseOfflineAsync(context, printers, cancellationToken);
         var choice = LabelPrinterSelector.Select(printers, tsprintLabelPrinter, lastWorking);
         if (choice.Printer is null && choice.Candidates.Count > 1)
             return await SeveralAsync(context, choice, tsprintLabelPrinter, cancellationToken);
@@ -73,8 +74,7 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool 
 
         context.Log(choice.Message);
         platform.LabelMemory?.Chosen(choice.Printer.Name);
-        context.State.SetText(LabelState.PrinterName, choice.Printer.Name);
-        context.State.SetText(LabelState.Language, choice.Language.Value.ToString());
+        SetTargets(context, choice.Printer, []);
         return ProcedureResult.Ok($"{choice.Printer.Name} ({choice.Language.Value.ToString().ToUpperInvariant()}).");
     }
 
@@ -119,6 +119,28 @@ public sealed class LocateLabelPrinterProcedure(PlatformServices platform, bool 
         context.State.SetText(LabelState.Language, ZebraModel.LanguageOf(main.DriverName)!.Value.ToString());
         context.State.SetText(LabelState.OtherPrinters,
             string.Join("\n", others.Select(p => $"{p.Name}\t{ZebraModel.LanguageOf(p.DriverName)}")));
+
+        var paused = others.Prepend(main).Where(p => p.IsPaused && !p.IsConnection).Select(p => p.Name).ToList();
+        if (paused.Count > 0)
+            context.Log($"Fila em pausa no Windows: {string.Join(", ", paused)}.");
+        context.State.Set(PrintingState.Paused, paused.Count > 0);
+    }
+
+    /// <summary>
+    /// Zebra que responde, mas o Windows marca como offline, conta como ligada; uma etapa adiante volta ela para online.
+    /// </summary>
+    private async Task<IReadOnlyList<InstalledPrinter>> WithoutFalseOfflineAsync(
+        ProcedureContext context, IReadOnlyList<InstalledPrinter> printers, CancellationToken cancellationToken)
+    {
+        if (platform.Online is null || !printers.Any(p => p.IsOffline && ZebraModel.LanguageOf(p.DriverName) is not null))
+            return printers;
+        var answering = (await PrinterLink.FindFalseOfflineAsync(platform, cancellationToken))
+            .Where(p => ZebraModel.LanguageOf(p.DriverName) is not null).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        context.State.Set(PrintingState.FalseOffline, answering.Count > 0);
+        if (answering.Count == 0)
+            return printers;
+        context.Log($"Responde, mas o Windows marca como offline: {string.Join(", ", answering)}.");
+        return printers.Select(p => answering.Contains(p.Name) ? p with { IsOffline = false } : p).ToList();
     }
 
     private static string LanguageText(InstalledPrinter printer) =>

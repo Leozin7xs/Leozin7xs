@@ -65,6 +65,8 @@ public sealed class MainViewModel : ObservableObject
     private int _stepNumber;
     private double _progress;
     private bool _showSteps;
+    /// <summary>O que a correção não conseguiu conferir sozinha, para ir junto na mensagem do suporte.</summary>
+    private string _forSupport = "";
     private SupportAction? _choiceAction;
     private SupportAction? _inputAction;
     private string _inputValue = "";
@@ -86,7 +88,7 @@ public sealed class MainViewModel : ObservableObject
         {
             GiveFeedback(resolved: false);
             if (HasSupportChat)
-                _ = CallSupportAsync("a correção automática rodou, mas não resolveu");
+                _ = CallSupportAsync("a correção automática rodou, mas não resolveu" + _forSupport);
         });
         CallSupportCommand = new RelayCommand(() => _ = CallSupportAsync(null), () => HasSupportChat && !IsBusy && !_openingSupport);
         BackHomeCommand = new RelayCommand(() => CurrentScreen = Screen.Home, () => !IsBusy);
@@ -637,6 +639,7 @@ public sealed class MainViewModel : ObservableObject
         Verdict = null;
         _sequence = sequence;
         _runId = Guid.NewGuid();
+        _forSupport = "";
         IsBusy = true;
         IsSimulation = false;
         RunTitle = sequence.Title;
@@ -719,6 +722,10 @@ public sealed class MainViewModel : ObservableObject
             case SequenceOutcome.Simulated:
                 // Orientação curta vai na pergunta ("Tente imprimir agora. Funcionou?"); a longa, embaixo.
                 var hint = CurrentAction?.CompletionHint ?? "";
+                var notes = report.Findings.Where(f => f.Level == FindingLevel.Attention).ToList();
+                if (notes.Count > 0)
+                    hint = string.Join("\n\n", notes.Select(n => n.Advice).Prepend(hint));
+                _forSupport = string.Concat(notes.Select(n => $"; {n.Title}"));
                 if (hint.Length is > 0 and <= 30)
                     ShowAnswerScreen(Screen.Completed, ResultTone.Good, $"{hint} Funcionou?", "A correção automática terminou.");
                 else
