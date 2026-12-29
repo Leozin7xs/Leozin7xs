@@ -26,7 +26,9 @@ jobs:
           Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 uuupigoupfilyonkpung.supabase.co"
           gh release download "v$env:VERSAO" -R $env:GITHUB_REPOSITORY -p WPSupportTools.exe -D $env:RUNNER_TEMP
           if ($LASTEXITCODE -ne 0) { throw "Versão não encontrada." }
-          New-Item -ItemType Directory -Force "$env:ProgramData\WPSupportTools" | Out-Null
+          New-Item -ItemType Directory -Force "$env:ProgramData\WPSupportTools", C:\rede_unilab\dados\Unilab\data | Out-Null
+          # Licença de mentira do UniLab: o serviço tem que achar e tentar mandar ao painel, sem mostrar no log.
+          [IO.File]::WriteAllText('C:\rede_unilab\dados\Unilab\data\config.json', '{"user":"@01451ensaio01"}')
           [IO.File]::WriteAllText("$env:ProgramData\WPSupportTools\unidade.json", '{"laboratorio":"Endocrimeta","unidade":"Ti"}')
 
       - name: Abrir
@@ -118,6 +120,8 @@ jobs:
           Start-Sleep 620
           Get-ChildItem "$env:ProgramData\WPSupportTools" -Recurse -Filter *.log | ForEach-Object { Get-Content $_.FullName -Encoding UTF8 } | Tee-Object -Variable log
           if (-not ($log | Select-String 'do PC: n.o deu para avisar o painel agora \(RetryLater\)')) { throw "O monitoramento não chegou a enviar." }
+          if (-not ($log | Select-String 'do UniLab: n.o deu para avisar o painel agora \(RetryLater\)')) { throw "A licença do UniLab não chegou a ser enviada." }
+          if ($log | Select-String 'ensaio01') { throw "A licença apareceu no log." }
           if (-not (Get-Service *WPSupport* | Where-Object Status -eq Running)) { throw "O serviço parou." }
           $quedas = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Service Control Manager'; Id = 7031, 7034 } -ErrorAction SilentlyContinue | Where-Object Message -match 'WP Support'
           if ($quedas) { throw "O serviço caiu $(@($quedas).Count) vez(es)." }

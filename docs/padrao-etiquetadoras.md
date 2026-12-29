@@ -80,7 +80,7 @@ em 15/12, conferido na tela do driver também na GC420t (EPL e ZPL), ZD220 EPL e
 
 Sem recalcular o CRC o driver descarta Darkness e Dithering (volta ao padrão de fábrica). O app recalcula pela
 diferença em relação ao DEVMODE lido do próprio driver. "Top offset" não é corrigido pelo app.
-Num driver Zebra com outro bloco interno (ex.: ZD230 8.6.4) o app não mexe e avisa que os gráficos não foram conferidos.
+Num driver Zebra com outro bloco interno o app não mexe e avisa que os gráficos não foram conferidos.
 
 > **Atenção:** com Dithering = None, a **página de teste do Windows sai em branco** nesses modelos.
 > Portanto o app **nunca** deve usar a página de teste do Windows para avaliar a etiquetadora.
@@ -142,6 +142,17 @@ O app corrige sozinho essas três opções, mais Escuridão e Modo de impressão
 | 1872 | Tipo de gráfico | 2 = ZIP, 11 = Padrão (com Baixar o driver grava 11) |
 | 1836 | Modo de impressão | 0 = Transferência térmica (padrão do driver), 1 = Térmico direto |
 | 3006 | Escuridão | escala interna 0 … 1000 para a tela 0 … 30: valor = escuridão × 1000 / 30, truncado (15 = 500, 26 = 866) |
+
+**Driver 8.6.4** (bloco interno de 11766 bytes), mapeado em 29/12 na tela do ZD230 com o driver oficial do catálogo da
+Microsoft (8.6.4.23832), mudando uma opção por vez. A ZD220 e a ZD230 vêm no mesmo pacote e só diferem no nome do modelo:
+
+| Campo | Driver novo (13482) | 8.6.4 (11766) |
+|---|---|---|
+| Interpolação | 1888 | 1578 |
+| Modo de transferência | 2136 | 1826 |
+| Tipo de gráfico | 1872 | 1562 |
+| Modo de impressão | 1836 | 1526 |
+| Escuridão | 3006 | 2485 |
 
 Escuridão e Modo de impressão mapeados em 24/11 (sem CRC). O app grava os dois junto com os gráficos; a tela do
 driver mostrou 26 e Térmico direto com os valores gravados direto.

@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.9):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.10):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -273,8 +273,8 @@ de novo. Só se continuar travado o app pede para reiniciar o computador. Com a 
 o motivo que o Windows der ("sem etiqueta", "com a tampa aberta") ou "A etiqueta de teste não saiu", o que conferir e
 "Testar de novo". Sair da fila quer dizer que a Zebra recebeu, não que imprimiu; por isso a tela ainda pergunta.
 **Fila em pausa:** os dois botões de impressora tiram a pausa, cada um só das suas impressoras (compartilhadas ficam de
-fora). A vigia do serviço não tira, porque alguém pode ter pausado de propósito. **Driver que o app não conhece**
-(ex.: ZD230 8.6.4): só o tamanho é ajustado, e isso aparece na tela final e na mensagem do suporte.
+fora). A vigia do serviço não tira, porque alguém pode ter pausado de propósito. **Driver que o app não conhece**:
+só o tamanho é ajustado, e isso aparece na tela final e na mensagem do suporte.
 
 A etiqueta de teste é enviada direto à impressora (RAW), porque a página de teste do Windows sai em branco
 no padrão WP. Se a etiqueta de teste sai e a do UniLab não, o problema está no TSPrint/UniLab.
@@ -285,7 +285,7 @@ um `.wpst-modelo.json` por Zebra (preferências completas do driver, incluindo o
 modo, offsets e gráficos, mais driver e versão) e uma cópia de reserva do Windows (`printui /Ss`).
 Passo a passo em `docs/padrao-etiquetadoras.md`.
 
-**ZDesigner ZPL** (ZD220/ZD230): em "Opções de impressão", Escuridão **26** e Modo de impressão **Térmico direto**
+**ZDesigner ZPL** (ZD220 e ZD230, que são o mesmo driver; versão nova e, desde a v0.9.10, a 8.6.4): em "Opções de impressão", Escuridão **26** e Modo de impressão **Térmico direto**
 (o driver vem com 15 e Transferência térmica). Em "Opções de gráficos", Interpolação em **Clipart**, Modo de
 transferência em **Impressão direta** e Tipo de gráfico **ZIP** (o driver vem em Foto). Tudo fica no bloco interno
 das preferências; as posições foram mapeadas no ZD220 ZPL e só são alteradas quando o bloco tem exatamente esse
@@ -436,6 +436,17 @@ para dar para mudar os limites sem atualizar os computadores.
 **Fonte:** o Windows não mede a fonte. Apagar sozinho várias vezes é só suspeita: pode ser ela, a tomada ou falta de luz.
 Muitos SSDs não informam o desgaste. Precisa da migração `20261228000000_saude_dos_computadores.sql` do painel; sem ela o
 serviço só tenta de novo mais tarde.
+
+## Licença do UniLab no painel (serviço, v0.9.10)
+
+O serviço manda ao painel a licença gravada no PC (`UnilabLicenseReporter`, tabela `licencas`): a do UniLab novo, do
+`config.json`, e a do antigo, do `.ini`. A cada 10 minutos vê se o UniLab está aberto e guarda a última vez em
+`unilab-uso.json`, na pasta do programa. Vai ao ligar, quando muda e a cada 4 horas. Só a licença (o usuário da estação),
+nunca a senha; o log não mostra a licença.
+
+O painel usa isso em dois lugares: "PC sem sinal", com a licença do PC que sumiu, e "Licenças do UniLab", com a parada há
+mais tempo primeiro. Daqui não dá para diferenciar PC queimado de PC desligado: ele acusa depois de 2 dias calado se outro
+PC da unidade deu sinal nesse meio-tempo, ou de 5 dias sem ter com quem comparar (`src/licenses.js`).
 
 ## Elevação de privilégios (serviço ou UAC)
 

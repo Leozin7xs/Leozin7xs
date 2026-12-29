@@ -903,6 +903,23 @@ public sealed class LabelTests : IDisposable
         Assert.True(ZebraGraphics.IsStandard(ZebraGraphics.WithStandard(factory)));
     }
 
+    [Theory]
+    [InlineData("zd230-zpl-8.6.4-padrao-de-fabrica.devmode")]
+    [InlineData("zd220-zpl-8.6.4-padrao-de-fabrica.devmode")]
+    public void Driver_8_6_4_gets_the_same_standard_as_the_new_one(string file)
+    {
+        // Lido do driver oficial 8.6.4.23832 (catálogo da Microsoft); posições vistas mudando cada opção na tela dele.
+        var factory = TlpDevMode(file);
+        Assert.StartsWith("escuridão 15, transferência térmica, interpolação Foto, impressão direta, gráfico ZIP", ZebraGraphics.Describe(factory));
+
+        var fixedMode = ZebraGraphics.WithStandard(factory);
+
+        Assert.True(ZebraGraphics.IsStandard(fixedMode));
+        Assert.StartsWith("escuridão 26, térmico direto, interpolação Clipart, impressão direta, gráfico ZIP", ZebraGraphics.Describe(fixedMode));
+        Assert.Equal(0x362u, BitConverter.ToUInt32(fixedMode, 2485));   // o que a tela grava para 26
+        Assert.Equal([1526, 1578, 2485, 2486], Enumerable.Range(0, factory.Length).Where(i => factory[i] != fixedMode[i]));
+    }
+
     [Fact]
     public void Keeper_puts_every_zebra_in_none_and_touches_only_the_graphics()
     {

@@ -14,6 +14,7 @@ namespace WPSupportTools.App.Service;
 ///   <item>executa as etapas de administrador pedidas pela interface, sem senha;</item>
 ///   <item>vigia a impressão e destrava o que der, sem apagar documento (<see cref="PrinterWatchdog"/>);</item>
 ///   <item>mede a saúde do computador e avisa o painel (<see cref="ComputerCare"/>);</item>
+///   <item>avisa o painel qual é a licença do UniLab deste PC e quando foi usada (<see cref="UnilabLicenseReporter"/>);</item>
 ///   <item>mantém o programa atualizado com a versão aprovada para as unidades.</item>
 /// </list>
 /// Um único trabalho por vez: atualização nunca acontece no meio de uma manutenção.
@@ -27,6 +28,7 @@ internal sealed class SupportService : ServiceBase
     private Task? _updater;
     private Task? _watchdog;
     private Task? _care;
+    private Task? _license;
 
     public SupportService()
     {
@@ -46,6 +48,7 @@ internal sealed class SupportService : ServiceBase
         _updater = Task.Run(() => new ServiceUpdater(_log, _maintenance, SignalReporter.CreateDefault(_log)).RunAsync(token), token);
         _watchdog = Task.Run(() => WatchPrintersAsync(token), token);
         _care = Task.Run(() => ComputerCare.CreateDefault(_log).RunAsync(token), token);
+        _license = Task.Run(() => UnilabLicenseReporter.CreateDefault(_log, ServiceConstants.InstallDirectory).RunAsync(token), token);
     }
 
     /// <summary>Nunca age durante uma manutenção pedida pela unidade nem durante a atualização do programa.</summary>
@@ -94,7 +97,8 @@ internal sealed class SupportService : ServiceBase
         _cts?.Cancel();
         try
         {
-            Task.WaitAll([_pipeServer ?? Task.CompletedTask, _updater ?? Task.CompletedTask, _watchdog ?? Task.CompletedTask, _care ?? Task.CompletedTask], TimeSpan.FromSeconds(10));
+            Task.WaitAll([_pipeServer ?? Task.CompletedTask, _updater ?? Task.CompletedTask, _watchdog ?? Task.CompletedTask, _care ?? Task.CompletedTask,
+                          _license ?? Task.CompletedTask], TimeSpan.FromSeconds(10));
         }
         catch (AggregateException)
         {

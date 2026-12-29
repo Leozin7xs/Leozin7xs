@@ -23,6 +23,9 @@ public static class TelemetryConstants
     /// <summary>Tabela que recebe as medidas de cada PC (<see cref="ComputerCareReport"/>); mesmas regras de "usos".</summary>
     public static Uri? CareEndpoint { get; } = new("https://uuupigoupfilyonkpung.supabase.co/rest/v1/saude");
 
+    /// <summary>Licença do UniLab de cada PC (tabela "licencas").</summary>
+    public static Uri? LicenseEndpoint { get; } = new("https://uuupigoupfilyonkpung.supabase.co/rest/v1/licencas");
+
     /// <summary>
     /// Chave pública (publishable) do Supabase. É pública por natureza: pelas regras do banco
     /// (RLS), ela só permite INSERIR registros em "usos", "sinais" e "saude" — não lê, não altera e não apaga nada.
