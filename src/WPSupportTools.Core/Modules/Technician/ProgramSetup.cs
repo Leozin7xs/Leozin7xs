@@ -7,7 +7,7 @@ using WPSupportTools.Core.Logging;
 namespace WPSupportTools.Core.Modules.Technician;
 
 /// <summary>De onde o programa é instalado.</summary>
-public enum ProgramSource { Catalog, RustDeskRelease }
+public enum ProgramSource { Catalog, RustDeskRelease, ConvertSite, MicrosoftOffice }
 
 /// <summary>Programa que um PC de unidade precisa ter.</summary>
 /// <param name="Id">Código no catálogo da Microsoft, o mesmo do winget (ex.: "Google.Chrome").</param>
@@ -16,11 +16,14 @@ public enum ProgramSource { Catalog, RustDeskRelease }
 /// Nome na assinatura digital, para quem publica a versão nova no mesmo endereço: até o catálogo acompanhar, o SHA-256
 /// não bate, e o arquivo só é aceito se estiver assinado por este fabricante. Null = só vale o SHA-256.
 /// </param>
+/// <param name="StartsChecked">Já vem marcado quando falta no PC. Falso para o que depende de licença.</param>
+/// <param name="PerUserToo">O instalador do fabricante também instala só para um usuário: conta como já instalado.</param>
 public sealed record SetupProgram(
     string Id, string Name, string Description, IReadOnlyList<string> InstalledNames,
-    ProgramSource Source = ProgramSource.Catalog, string? Publisher = null);
+    ProgramSource Source = ProgramSource.Catalog, string? Publisher = null,
+    bool StartsChecked = true, bool PerUserToo = false);
 
-/// <summary>Lista fechada da WP (pedido do suporte em 11/12). Só o que está aqui pode ser instalado.</summary>
+/// <summary>Lista fechada da WP (pedido do suporte em 11/12; Convert Touch e Office em 29/12). Só o que está aqui pode ser instalado.</summary>
 public static class SetupCatalog
 {
     public const string RustDeskId = "RustDesk";
@@ -33,6 +36,10 @@ public static class SetupCatalog
         new("Adobe.Acrobat.Reader.64-bit", "Adobe Acrobat Reader", "Leitor de PDF", ["Adobe Acrobat"]),
         new("RARLab.WinRAR", "WinRAR", "Arquivos compactados", ["WinRAR"]),
         new("Flameshot.Flameshot", "Flameshot", "Captura de tela", ["Flameshot"]),
+        new("ConvertTouch", "Convert Touch", "Telefone do ramal no computador", ["Convert Touch"], ProgramSource.ConvertSite,
+            Publisher: "CONVERT COMPANY LTDA", PerUserToo: true),
+        new("Microsoft.Office", "Office Professional Plus 2016", "Word, Excel, PowerPoint e Outlook. Marque só se este PC tiver licença",
+            ["Microsoft Office ", "Microsoft 365"], ProgramSource.MicrosoftOffice, Publisher: "Microsoft Corporation", StartsChecked: false),
     ];
 
     /// <summary>O PC já tem? Compara com o começo do nome instalado ("Rustdesk Custom", do UniLab, não é o RustDesk da WP).</summary>

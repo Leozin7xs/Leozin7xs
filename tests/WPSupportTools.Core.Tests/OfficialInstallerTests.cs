@@ -175,4 +175,16 @@ public sealed class OfficialInstallerTests
         await installer.InstallFromOfficialSiteAsync(program, CancellationToken.None);
         Assert.NotNull(SetupCatalog.InstalledNameOf(program, await installer.InstalledNamesAsync(CancellationToken.None)));
     }
+
+    /// <summary>Convert Touch e Office: cada um num Windows só para ele (WPST_INSTALAR_SO = o código do programa).</summary>
+    [Fact]
+    public async Task Really_installs_the_ones_with_their_own_installer()
+    {
+        if (SetupCatalog.Programs.SingleOrDefault(p => p.Id == Environment.GetEnvironmentVariable("WPST_INSTALAR_SO")) is not { } program)
+            return;
+        var installer = new WindowsProgramInstaller(null);
+        Assert.Null(SetupCatalog.InstalledNameOf(program, await installer.InstalledNamesAsync(CancellationToken.None)));
+        await installer.InstallAsync(program, CancellationToken.None);
+        Assert.NotNull(SetupCatalog.InstalledNameOf(program, await installer.InstalledNamesAsync(CancellationToken.None)));
+    }
 }

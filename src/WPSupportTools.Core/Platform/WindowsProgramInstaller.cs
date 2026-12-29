@@ -42,12 +42,43 @@ public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgram
                     names.Add(name.Trim());
             }
         }
+        names.AddRange(PerUserNames());
         return (IReadOnlyList<string>)names;
     }, cancellationToken);
+
+    /// <summary>
+    /// Instalados só para um usuário (de quem está com a sessão aberta), apenas dos programas em que isso conta. Só o nome
+    /// é lido: qualquer usuário grava ali, então nada dali é executado.
+    /// </summary>
+    private static List<string> PerUserNames()
+    {
+        var known = SetupCatalog.Programs.Where(p => p.PerUserToo).ToList();
+        var names = new List<string>();
+        foreach (var user in Registry.Users.GetSubKeyNames())
+        {
+            try
+            {
+                using var list = Registry.Users.OpenSubKey($@"{user}\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+                foreach (var keyName in list?.GetSubKeyNames() ?? [])
+                {
+                    using var key = list!.OpenSubKey(keyName);
+                    if (key?.GetValue("DisplayName") is string name && known.Any(p => SetupCatalog.InstalledNameOf(p, [name.Trim()]) is not null))
+                        names.Add(name.Trim());
+                }
+            }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+            {
+                // Perfil que não dá para ler: vale o que está instalado para o computador.
+            }
+        }
+        return names;
+    }
 
     public Task<string?> InstallAsync(SetupProgram program, CancellationToken cancellationToken) => program.Source switch
     {
         ProgramSource.RustDeskRelease => InstallRustDeskAsync(cancellationToken),
+        ProgramSource.ConvertSite => InstallConvertTouchAsync(program, cancellationToken),
+        ProgramSource.MicrosoftOffice => InstallOfficeAsync(program, cancellationToken),
         _ => FirstThatWorksAsync(() => InstallFromOfficialSiteAsync(program, cancellationToken),
             () => InstallWithWingetAsync(program.Id, cancellationToken), cancellationToken),
     };
@@ -143,6 +174,71 @@ public sealed class WindowsProgramInstaller(RustDeskServer? rustDesk) : IProgram
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new System.TimeoutException("o download demorou demais. Confira a internet e tente de novo");
+        }
+    }
+
+    // ---- Convert Touch ----
+
+    private async Task<string?> InstallConvertTouchAsync(SetupProgram program, CancellationToken cancellationToken)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) WPSupportTools");
+        var url = ConvertTouchInstaller.NewestMsi(await http.GetStringAsync(ConvertTouchInstaller.Page, cancellationToken))
+            ?? throw new InvalidOperationException("o site da Convert não mostrou o instalador para Windows");
+
+        return await InProtectedFolderAsync(async folder =>
+        {
+            var file = Path.Combine(folder, "convert-touch.msi");
+            await DownloadAsync(http, url, file, cancellationToken);
+            if (!Authenticode.IsTrusted(file) || Authenticode.SignerOf(file) != program.Publisher)
+                throw new InvalidOperationException("o instalador baixado não tem a assinatura digital da Convert");
+
+            // O padrão deste .msi é instalar só para o usuário, que aqui seria o administrador: instala para o computador.
+            var (exit, _) = await RunAsync(Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
+                ["/i", file, "/qn", "/norestart", "ALLUSERS=1", "MSIINSTALLPERUSER="], InstallTimeout, cancellationToken);
+            if (exit is not (0 or 3010 or 1641))
+                throw new InvalidOperationException($"o instalador terminou com o código {exit}");
+            return exit == 0 ? null : "Reinicie o PC para terminar.";
+        });
+    }
+
+    // ---- Office ----
+
+    private static readonly TimeSpan OfficeTimeout = TimeSpan.FromMinutes(90);   // baixa cerca de 3 GB
+
+    private async Task<string?> InstallOfficeAsync(SetupProgram program, CancellationToken cancellationToken)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("WPSupportTools");
+        return await InProtectedFolderAsync(async folder =>
+        {
+            var file = Path.Combine(folder, "setup.exe");
+            await DownloadAsync(http, OfficeSetup.Url, file, cancellationToken);
+            if (!Authenticode.IsTrusted(file) || Authenticode.SignerOf(file) != program.Publisher)
+                throw new InvalidOperationException("o instalador baixado não tem a assinatura digital da Microsoft");
+            var configuration = Path.Combine(folder, "office.xml");
+            await File.WriteAllTextAsync(configuration, OfficeSetup.Configuration, cancellationToken);
+
+            var (exit, _) = await RunAsync(file, ["/configure", configuration], OfficeTimeout, cancellationToken);
+            if (exit is not (0 or 3010))
+                throw new InvalidOperationException($"o instalador do Office terminou com o código {exit}. Confira a internet e o espaço no disco");
+            return "Abra o Word e ative com a licença da WP.";
+        });
+    }
+
+    /// <summary>Pasta nova que só administradores podem alterar: ninguém troca o arquivo entre conferir e executar.</summary>
+    private static async Task<string?> InProtectedFolderAsync(Func<string, Task<string?>> install)
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", "wpst-" + Guid.NewGuid().ToString("N"));
+        ProtectedFolder.Create(folder);
+        try
+        {
+            return await install(folder);
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* sobra temporária */ }
         }
     }
 

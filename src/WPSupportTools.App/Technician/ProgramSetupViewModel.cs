@@ -9,7 +9,7 @@ namespace WPSupportTools.App.Technician;
 /// <summary>Uma linha da lista: o programa, se o PC já tem e como foi a instalação.</summary>
 public sealed class SetupRow(SetupState state) : ObservableObject
 {
-    private bool _isChecked = state.InstalledAs is null || state.Pending is not null;
+    private bool _isChecked = state.InstalledAs is null ? state.Program.StartsChecked : state.Pending is not null;
     private bool _isInstalled = state.InstalledAs is not null && state.Pending is null;
     private bool _failed;
     private string _result = state.InstalledAs is null ? "Falta neste PC" : state.Pending ?? "Já instalado";
@@ -182,7 +182,7 @@ public sealed class ProgramSetupViewModel : ObservableObject
                 Programs.Add(new SetupRow(program));
             HasList = true;
             var missing = Programs.Count(p => !p.IsInstalled);
-            Status = missing == 0 ? "Este PC já tem todos os programas da lista." : $"{missing} para instalar ou configurar, já marcados. Desmarque o que não quiser.";
+            Status = missing == 0 ? "Este PC já tem todos os programas da lista." : $"{missing} para instalar ou configurar. Confira o que está marcado e clique em Instalar.";
         }
         catch (Exception ex)
         {

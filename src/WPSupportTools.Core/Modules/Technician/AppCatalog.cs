@@ -123,7 +123,7 @@ public static class AppCatalog
          "Unilab", "TSPrint", "ZDesigner", "Zebra", "Seagull", "Printer", "Impressora", "Scanner", "Biometr", "Fingerprint",
          "Nitgen", "Futronic", "DigitalPersona", "Griaule",
          // o que a WP instala nas unidades
-         "WP Support Tools", "AnyDesk", "RustDesk", "Google Chrome", "Adobe Acrobat", "Acrobat Reader", "WinRAR", "Flameshot",
+         "WP Support Tools", "AnyDesk", "RustDesk", "Google Chrome", "Adobe Acrobat", "Acrobat Reader", "WinRAR", "Flameshot", "Convert Touch",
          "Microsoft Office", "Microsoft 365", "Office 16"];
 
     /// <summary>Nunca sai: fabricantes de drivers, impressoras e o UniLab.</summary>

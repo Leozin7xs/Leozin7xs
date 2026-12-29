@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.8):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.9):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -375,16 +375,23 @@ do usuário que digitou a senha de administrador, e qualquer usuário pode grava
 executaria.
 
 **Instalar programas** (v0.9.0, `ProgramSetup`, `WindowsProgramInstaller`): AnyDesk, RustDesk, Chrome, Acrobat Reader,
-WinRAR e Flameshot; os que faltam no PC já vêm marcados. Lista fechada. Baixa do site do fabricante, para o computador
+WinRAR, Flameshot, Convert Touch e Office; os que faltam no PC já vêm marcados. Lista fechada. Baixa do site do fabricante, para o computador
 todo e sem janela, com o endereço e o SHA-256 do catálogo público da Microsoft (`winget-pkgs`, `OfficialInstaller`), sem
 precisar do winget, que falta em muito Windows recém-instalado (v0.9.4). Chrome e AnyDesk publicam a versão nova no mesmo
 endereço: se o SHA-256 ainda não bate, só vale com a assinatura digital do fabricante. Se o site falhar, tenta o
 `winget.exe` da pasta protegida do Windows (nunca o atalho do perfil do usuário). O workflow "Testar instaladores"
-instala os cinco de verdade num Windows do GitHub. O RustDesk não está no catálogo: vem do GitHub oficial, com SHA-256 e assinatura digital conferidos, e recebe o servidor da WP (segredo
+instala todos de verdade num Windows do GitHub, menos o RustDesk. O RustDesk não está no catálogo: vem do GitHub oficial, com SHA-256 e assinatura digital conferidos, e recebe o servidor da WP (segredo
 `WPST_RUSTDESK`). A senha fixa do RustDesk **não** vai no app: o técnico digita. Depois de cada um, confere se entrou.
 Se o PC já tem o RustDesk com outro servidor (ou sem nenhum), a linha vem marcada como "falta o servidor da WP" e o mesmo
 botão grava a configuração (`rustdesk --config`, v0.9.2), lendo de volta para conferir. O botão de copiar e colar só
-aparece se o RustDesk não aceitar. "Parar" espera o programa atual terminar. O UniLab tem botão próprio; o Office fica fora (licença).
+aparece se o RustDesk não aceitar. "Parar" espera o programa atual terminar. O UniLab tem botão próprio.
+
+Desde a v0.9.9:
+- **Convert Touch** (`ConvertTouchInstaller`): o `.msi` de 64 bits mais novo da página da Convert, aceito só com a
+  assinatura digital da CONVERT COMPANY LTDA, e instalado para o computador todo (o padrão dele é só para o usuário).
+- **Office Professional Plus 2016 em português** (`OfficeSetup`): direto da Microsoft, pelo instalador dela. **Não vem
+  marcado** e fica sem ativar: a licença é da WP. Não entra se o PC já tiver algum Office ou Microsoft 365. O app não
+  mexe na versão nem nas atualizações do Office para esconder aviso de licença.
 
 ## Vigia da impressão (serviço, v0.9.0)
 

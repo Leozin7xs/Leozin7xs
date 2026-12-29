@@ -334,7 +334,7 @@
                             ToolTip="Só se o RustDesk não aceitar sozinho: é colar em Configurações, Rede"
                             Visibility="{Binding ShowCopyRustDesk, Converter={StaticResource BoolVisibility}}" />
                     <TextBlock FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
-                               Text="Fora desta lista: o UniLab tem botão próprio na tela inicial, e o Office precisa da licença de vocês." />
+                               Text="O UniLab tem botão próprio na tela inicial. O Office é instalado sem licença: ative com a de vocês ao abrir o Word." />
                 </DockPanel>
             </Grid>
         </TabItem>

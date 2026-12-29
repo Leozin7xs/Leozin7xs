@@ -8,6 +8,8 @@ on:
     paths:
       - "src/WPSupportTools.Core/Modules/Technician/OfficialInstaller.cs"
       - "src/WPSupportTools.Core/Modules/Technician/ProgramSetup.cs"
+      - "src/WPSupportTools.Core/Modules/Technician/ConvertTouchInstaller.cs"
+      - "src/WPSupportTools.Core/Modules/Technician/OfficeSetup.cs"
       - "src/WPSupportTools.Core/Platform/WindowsProgramInstaller.cs"
       - ".github/workflows/testar-instaladores.yml"
   workflow_dispatch:
@@ -30,4 +32,34 @@ jobs:
       - name: Instalar os cinco programas
         env:
           WPST_INSTALAR_DE_VERDADE: sim
-        run: dotnet test tests/WPSupportTools.Core.Tests -c Release --filter Really_installs --logger "console;verbosity=normal"
+        run: dotnet test tests/WPSupportTools.Core.Tests -c Release --filter Really_installs_from_the_official_site --logger "console;verbosity=normal"
+
+  # Têm instalador próprio: cada um num Windows só para ele. O Office baixa uns 3 GB e fica sem ativar.
+  proprio:
+    strategy:
+      fail-fast: false
+      matrix:
+        programa: ["ConvertTouch", "Microsoft.Office"]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Instalar
+        env:
+          WPST_INSTALAR_SO: ${{ matrix.programa }}
+        run: dotnet test tests/WPSupportTools.Core.Tests -c Release --filter Really_installs_the_ones --logger "console;verbosity=normal"
+
+      - name: O que ficou no PC
+        if: always()
+        shell: powershell
+        run: |
+          Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+            Where-Object DisplayName -match 'Convert|Office|365' | Format-Table DisplayName, DisplayVersion, Publisher, InstallLocation -AutoSize | Out-String -Width 220
+          Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration -ErrorAction SilentlyContinue | Format-List ProductReleaseIds, VersionToReport, ClientCulture, Platform
+          Get-ChildItem "$env:PUBLIC\Desktop", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *.lnk | Where-Object Name -match 'Convert|Word|Excel|Outlook|PowerPoint' | Select-Object -ExpandProperty FullName
+

@@ -192,6 +192,37 @@ public sealed class TechnicianSetupTests
     public void Rustdesk_answer_must_be_exactly_the_expected_value(string output, string expected, bool same) =>
         Assert.Equal(same, WindowsProgramInstaller.IsOptionValue(output, expected));
 
+    // ---- Convert Touch e Office ----
+
+    [Fact]
+    public void Convert_touch_uses_the_newest_64_bit_msi_of_the_page()
+    {
+        const string site = "https://touch.convertcompany.com.br/files/convert-touch-";
+        var html = $"""<a href="{site}3.2.3_ia32.exe">x</a><a href="{site}3.9.0_x64.msi">x</a><a href="{site}3.10.1_x64.msi">x</a><a href="{site}3.10.1_x64.exe">x</a>""";
+        Assert.Equal(site + "3.10.1_x64.msi", ConvertTouchInstaller.NewestMsi(html));
+        Assert.Null(ConvertTouchInstaller.NewestMsi("""<a href="https://outro.test/files/convert-touch-9.0.0_x64.msi">x</a>"""));
+    }
+
+    [Fact]
+    public void Office_is_only_for_who_marks_it_and_never_replaces_one_already_there()
+    {
+        var office = SetupCatalog.Programs.Single(p => p.Source == ProgramSource.MicrosoftOffice);
+        Assert.False(office.StartsChecked);
+        Assert.All(SetupCatalog.Programs.Where(p => p != office), p => Assert.True(p.StartsChecked));
+        foreach (var name in new[] { "Microsoft Office Professional Plus 2016 - pt-br", "Microsoft Office Home and Business 2021 - pt-br", "Microsoft 365 - pt-br" })
+            Assert.NotNull(SetupCatalog.InstalledNameOf(office, [name]));
+        Assert.Null(SetupCatalog.InstalledNameOf(office, ["Microsoft Edge", "Microsoft OneDrive"]));
+    }
+
+    [Fact]
+    public void Office_configuration_is_the_portuguese_edition_support_uses()
+    {
+        var add = System.Xml.Linq.XDocument.Parse(OfficeSetup.Configuration).Root!.Element("Add")!;
+        Assert.Equal("ProPlusRetail", add.Element("Product")!.Attribute("ID")!.Value);
+        Assert.Equal("pt-br", add.Element("Product")!.Element("Language")!.Attribute("ID")!.Value);
+        Assert.StartsWith("https://officecdn.microsoft.com/", OfficeSetup.Url);
+    }
+
     [Fact]
     public async Task Only_programs_of_the_list_can_be_installed() =>
         await Assert.ThrowsAsync<ArgumentException>(() => new ProgramSetup(new FakeInstaller(), new NullLog())
