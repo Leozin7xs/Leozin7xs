@@ -421,8 +421,13 @@ internal sealed class FakeUnilab : IUnilabSetup
     public List<string> LegacyDesktop { get; } = ["Unilab.lnk"];
     public FakeProcesses? Processes { get; set; }
 
+    /// <summary>Lista de atualização da Uniware (latest.yml). Null = fora do ar.</summary>
+    public string? Feed { get; set; }
+
     public Task<string> GetPageAsync(Uri page, CancellationToken cancellationToken) =>
-        Offline ? throw new HttpRequestException("sem internet") : Task.FromResult(Page);
+        !Offline && (page == WPSupportTools.Core.Modules.Unilab.UnilabRelease.Feed ? Feed : Page) is { } text
+            ? Task.FromResult(text)
+            : throw new HttpRequestException("sem internet");
 
     public Task<long?> GetSizeAsync(Uri file, CancellationToken cancellationToken) => Task.FromResult(AnnouncedSize);
 

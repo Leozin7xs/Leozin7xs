@@ -20,13 +20,14 @@ public static partial class UnilabState
     private static partial Regex OfficialFileName();
 
     /// <summary>
-    /// Instalador escolhido pela etapa anterior. O processo de administrador recebe só o nome do arquivo e a
-    /// versão, e confere de novo que é um nome oficial (nada de caminho nem endereço vindo de fora).
+    /// Instalador escolhido pela etapa anterior. O processo de administrador recebe só o nome do arquivo e a versão, confere
+    /// que é um nome oficial e procura ele de novo nos endereços da Uniware: nem o endereço nem o código de conferência
+    /// vêm de fora.
     /// </summary>
-    internal static UnilabInstaller? Installer(RunState state) =>
+    internal static (string File, Version Version)? Chosen(RunState state) =>
         state.GetText(InstallerFile) is { } file && OfficialFileName().IsMatch(file) &&
         System.Version.TryParse(state.GetText(Version), out var version)
-            ? new UnilabInstaller(file, version, file.Contains("-x64", StringComparison.OrdinalIgnoreCase))
+            ? (file, version)
             : null;
 
     internal static string? OnlyIfUpdateNeeded(RunState state) =>
@@ -51,7 +52,7 @@ public sealed class CheckUnilabLicenseProcedure : IProcedure
     }
 }
 
-/// <summary>Lê a página da Uniware e compara a versão mais nova com a instalada. Somente leitura.</summary>
+/// <summary>Lê os endereços da Uniware e compara a versão mais nova com a instalada. Somente leitura.</summary>
 public sealed class CheckUnilabVersionProcedure(PlatformServices platform) : IProcedure
 {
     public string Id => "unilab.check";
@@ -61,22 +62,22 @@ public sealed class CheckUnilabVersionProcedure(PlatformServices platform) : IPr
 
     public async Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
-        string html;
+        IReadOnlyList<UnilabInstaller> published;
         try
         {
-            html = await platform.Unilab.GetPageAsync(UnilabRelease.Page, cancellationToken);
+            published = await UnilabRelease.FindAsync(platform.Unilab, m => context.Log(m), cancellationToken);
         }
         catch (HttpRequestException ex)
         {
             return ProcedureResult.Fail("Não foi possível acessar o site da Uniware. Confira a internet e tente de novo.", ex.Message);
         }
 
-        var installer = UnilabRelease.Choose(UnilabRelease.Parse(html), platform.Unilab.Is64BitWindows);
+        var installer = UnilabRelease.Choose(published, platform.Unilab.Is64BitWindows);
         if (installer is null)
             return ProcedureResult.Fail("O site da Uniware não tem instalador do UniLab para Windows agora. Chame o suporte.");
 
         var installed = platform.Unilab.InstalledVersion();
-        context.Log($"UniLab: mais nova {installer.Version} ({installer.FileName}); instalada: {installed ?? "nenhuma"}.");
+        context.Log($"UniLab: mais nova {installer.Version} ({installer.Url}); instalada: {installed ?? "nenhuma"}.");
 
         context.State.SetText(UnilabState.InstallerFile, installer.FileName);
         context.State.SetText(UnilabState.Version, installer.Version.ToString());
@@ -94,7 +95,7 @@ public sealed class CheckUnilabVersionProcedure(PlatformServices platform) : IPr
 }
 
 /// <summary>
-/// Etapa de administrador: baixa o instalador para uma pasta protegida, confere (tamanho anunciado,
+/// Etapa de administrador: baixa o instalador para uma pasta protegida, confere (tamanho e código anunciados,
 /// UNIWARE / Unilab / versão), instala em modo silencioso e confirma a versão. Apaga o instalador no fim.
 /// </summary>
 public sealed class InstallUnilabProcedure(PlatformServices platform) : IProcedure
@@ -108,8 +109,21 @@ public sealed class InstallUnilabProcedure(PlatformServices platform) : IProcedu
 
     public async Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
-        if (UnilabState.Installer(context.State) is not { } installer)
+        if (UnilabState.Chosen(context.State) is not { } chosen)
             return ProcedureResult.Fail("Versão do UniLab não definida (ou nome de instalador fora do padrão).");
+
+        UnilabInstaller? installer;
+        try
+        {
+            installer = (await UnilabRelease.FindAsync(platform.Unilab, m => context.Log(m), cancellationToken))
+                .FirstOrDefault(i => i.Version == chosen.Version && i.FileName.Equals(chosen.File, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (HttpRequestException ex)
+        {
+            return ProcedureResult.Fail("Não foi possível acessar o site da Uniware. Confira a internet e tente de novo.", ex.Message);
+        }
+        if (installer is null)
+            return ProcedureResult.Fail("A Uniware trocou a versão do UniLab agora há pouco. Tente de novo.");
 
         var folder = platform.Unilab.CreatePrivateDownloadFolder();
         var path = Path.Combine(folder, installer.FileName);
@@ -264,7 +278,7 @@ public sealed class ConfigureUnilabProcedure(PlatformServices platform) : IProce
                           : "");
         var message = notes.Count == 0
             ? summary + "."
-            : summary + $". Atenção: {string.Join("; ", notes)} — ajuste na aba TSPrint do UniLab.";
+            : summary + $". Atenção: {string.Join("; ", notes)} — ajuste no UniLab, em Ajustes > Impressão.";
         return ProcedureResult.Ok(labelNote is null
             ? message
             : message + $" Atenção: {labelNote} — use o botão \"Problema na etiquetadora\".");

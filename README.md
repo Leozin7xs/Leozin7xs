@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.12):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.13):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -187,9 +187,10 @@ A atendente informa a **licença** (ex.: `@01451exemplo01`, o usuário do UniLab
 | 5 | Desligando o TSPrint antigo | `unilab.legacy-tsprint` | não |
 | 6 | Abrindo o UniLab | `unilab.open` | não |
 
-- **Download:** sempre a versão mais nova de `https://uniware.com.br/updates/cloud/novo/` (x64 nos Windows de
-  64 bits). O instalador **não tem assinatura digital**; só é aceito se tiver o tamanho anunciado pelo site e os
-  dados internos UNIWARE / Unilab na versão do nome do arquivo. Baixar, conferir e instalar acontecem dentro do
+- **Download:** a versão mais nova entre os dois endereços da Uniware (x64 nos Windows de 64 bits):
+  `https://updates.uniware.com.br/unilab-cloud/latest.yml`, de onde o próprio UniLab se atualiza (v0.9.13), e a página
+  `https://uniware.com.br/updates/cloud/novo/`. A 2.0.0 saiu só no primeiro. O instalador **não tem assinatura digital**;
+  só é aceito se tiver o tamanho e o código de conferência (SHA-512) anunciados e os dados internos UNIWARE / Unilab na versão do nome do arquivo. Baixar, conferir e instalar acontecem dentro do
   processo de administrador, numa pasta protegida em ProgramData; o lado do usuário só informa o nome oficial do
   arquivo e a versão. Instalação silenciosa (`/S`), para todos os usuários, em `C:\Rede_Unilab\Unilab`.
 - **Licença e TSPrint embutido** (`C:\rede_unilab\dados\Unilab\data\config.json`): `user` = licença e

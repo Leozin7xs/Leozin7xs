@@ -1,10 +1,12 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using Microsoft.Win32;
 
 namespace WPSupportTools.Core.Platform;
 
 /// <summary>Dados internos de um executável (aba "Detalhes" das propriedades do arquivo).</summary>
-public sealed record ExecutableInfo(long Length, string? Company, string? Product, string? ProductVersion);
+/// <param name="Sha512">Código de conferência do arquivo, em base64.</param>
+public sealed record ExecutableInfo(long Length, string? Company, string? Product, string? ProductVersion, string? Sha512 = null);
 
 /// <summary>Download e instalação do UniLab (site da Uniware) neste computador.</summary>
 public interface IUnilabSetup
@@ -84,7 +86,9 @@ internal sealed class WindowsUnilabSetup : IUnilabSetup
     public ExecutableInfo Inspect(string path)
     {
         var info = FileVersionInfo.GetVersionInfo(path);
-        return new ExecutableInfo(new FileInfo(path).Length, info.CompanyName?.Trim(), info.ProductName?.Trim(), info.ProductVersion?.Trim());
+        using var content = File.OpenRead(path);
+        return new ExecutableInfo(content.Length, info.CompanyName?.Trim(), info.ProductName?.Trim(), info.ProductVersion?.Trim(),
+            Convert.ToBase64String(SHA512.HashData(content)));
     }
 
     public string? InstalledVersion()

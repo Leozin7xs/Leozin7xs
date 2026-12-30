@@ -78,13 +78,82 @@ public sealed class UnilabTests : IDisposable
     [InlineData(108_367_491, "UNIWARE", "Unilab", "0.1.57", "versão interna")]
     public void Downloaded_installer_is_checked(long size, string company, string product, string version, string? problem)
     {
-        var installer = new UnilabInstaller("Unilab-0.1.58-win-x64.exe", new Version(0, 1, 58), true);
+        var installer = new UnilabInstaller("Unilab-0.1.58-win-x64.exe", new Version(0, 1, 58), true, UnilabRelease.Page);
         var result = UnilabRelease.Problem(new ExecutableInfo(size, company, product, version), 108_367_491, installer);
 
         if (problem is null)
             Assert.Null(result);
         else
             Assert.Contains(problem, result);
+    }
+
+    /// <summary>A lista de verdade, em 30/12/2026. A página de downloads continuava na 0.1.58.</summary>
+    private const string Feed200 = """
+        version: 2.0.0
+        files:
+          - url: Unilab-2.0.0-win.exe
+            sha512: ROHShyjUiTXBxKua+91IiMjTd3it2dPT+F+sP2HlL2eb7HYIx/NN28yVmNRhKqXdDUTRn4ckXfqpMZgzrxKGxw==
+          - url: Unilab-2.0.0-win-ia32.exe
+            sha512: oZEbPdwKHWTDBH7HP40wsl3SycDgcpSz2NrgIGmKP9R2nTO2enTA0lBsAFogFgMw1+5Ox5gwqIQsG50BOAfFJw==
+          - url: Unilab-2.0.0-win-x64.exe
+            sha512: /nZSFzEXclrVbSpEmyYX0OQeFdqWWs+mpd4ZDA39hMARSyjOs7a6MRWTFdEMDixZkJO8tb4JzCSbGpQJcYmmmw==
+        path: Unilab-2.0.0-win.exe
+        sha512: ROHShyjUiTXBxKua+91IiMjTd3it2dPT+F+sP2HlL2eb7HYIx/NN28yVmNRhKqXdDUTRn4ckXfqpMZgzrxKGxw==
+        releaseDate: '2026-12-28T21:34:07.344Z'
+        """;
+    private const string Sha200 = "/nZSFzEXclrVbSpEmyYX0OQeFdqWWs+mpd4ZDA39hMARSyjOs7a6MRWTFdEMDixZkJO8tb4JzCSbGpQJcYmmmw==";
+
+    [Fact]
+    public void Update_list_gives_the_windows_installers_with_their_codes()
+    {
+        var installers = UnilabRelease.ParseFeed(Feed200);
+        var x64 = UnilabRelease.Choose(installers, is64BitWindows: true)!;
+        Assert.Equal((new Version(2, 0, 0), Sha200), (x64.Version, x64.Sha512));
+        Assert.Equal(new Uri("https://updates.uniware.com.br/unilab-cloud/Unilab-2.0.0-win-x64.exe"), x64.Url);
+        Assert.Equal("Unilab-2.0.0-win.exe", UnilabRelease.Choose(installers, is64BitWindows: false)!.FileName);
+        Assert.Equal(2, installers.Count);   // o "ia32" já está no universal
+    }
+
+    private void Uniware200(string sha512 = Sha200)
+    {
+        _fake.Unilab.Feed = Feed200;
+        _fake.Unilab.AnnouncedSize = 124_048_105;
+        _fake.Unilab.Downloaded = new(124_048_105, "UNIWARE", "Unilab", "2.0.0", sha512);
+    }
+
+    [Fact]
+    public async Task Newest_version_wins_even_when_the_page_still_has_the_old_one()
+    {
+        FreshPcWithOldTSPrint();
+        Uniware200();
+        _fake.Unilab.Installed = "0.1.58";
+
+        var report = await InstallAsync();
+
+        Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
+        Assert.Equal([new Uri("https://updates.uniware.com.br/unilab-cloud/Unilab-2.0.0-win-x64.exe")], _fake.Unilab.Downloads);
+        Assert.Equal("2.0.0", _fake.Unilab.Installed);
+    }
+
+    [Fact]
+    public async Task Wrong_code_is_not_installed()
+    {
+        FreshPcWithOldTSPrint();
+        Uniware200(sha512: Convert.ToBase64String(new byte[64]));
+
+        var report = await InstallAsync();
+
+        Assert.Equal(SequenceOutcome.Failed, report.Outcome);
+        Assert.Empty(_fake.Unilab.InstallerRuns);
+        Assert.Contains(report.Results, r => r.Message.Contains("código de conferência"));
+    }
+
+    [Fact]
+    public async Task Newer_unilab_is_never_replaced_by_the_old_one_of_the_page()
+    {
+        _fake.Unilab.Installed = "2.0.0";   // a lista fora do ar: só a página, com a 0.1.58
+        await InstallAsync();
+        Assert.Empty(_fake.Unilab.Downloads);
     }
 
     [Theory]
@@ -270,9 +339,9 @@ public sealed class UnilabTests : IDisposable
         state.SetText(UnilabState.Version, "0.1.58");
 
         state.SetText(UnilabState.InstallerFile, @"..\..\Windows\evil.exe");
-        Assert.Null(UnilabState.Installer(state));
+        Assert.Null(UnilabState.Chosen(state));
         state.SetText(UnilabState.InstallerFile, "Unilab-0.1.58-win-x64.exe");
-        Assert.NotNull(UnilabState.Installer(state));
+        Assert.NotNull(UnilabState.Chosen(state));
     }
 
     // ---------- Botões de impressora num PC com o UniLab novo ----------
