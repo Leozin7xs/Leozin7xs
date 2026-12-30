@@ -851,7 +851,7 @@ public sealed class MainViewModel : ObservableObject
             var usedOpen = await Task.Run(() => UseOpenWhatsApp(link, request.AppLink(SupportNumber)));
             if (usedOpen is null)
                 Process.Start(new ProcessStartInfo(link) { UseShellExecute = true })?.Dispose();
-            _log.Write(LogLevel.Info, $"Suporte: WhatsApp aberto com a mensagem pronta ({usedOpen ?? "não estava aberto: navegador"}).");
+            _log.Write(LogLevel.Info, $"Suporte: WhatsApp aberto com a mensagem pronta ({usedOpen ?? "navegador padrão"}).");
             DescribeSupport("É só apertar enviar no WhatsApp", "A conversa com o suporte já está com esta mensagem:", request);
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)

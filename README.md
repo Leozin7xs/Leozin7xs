@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.11):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.12):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -500,13 +500,20 @@ painel), ID do RustDesk, versão e hora. O app **não envia**: ela confere e ape
 (`LogRedactor`). O número é o segredo `WPST_WHATSAPP` do GitHub, com DDD; sem ele o botão não aparece. Como o .exe é
 público, o número pode ser visto por quem abrir o arquivo.
 
-Desde a v0.9.6, se o WhatsApp já está aberto, o app usa esse em vez de abrir outro (`WhatsAppWindow.cs`):
+O app usa o WhatsApp que a pessoa já usa, em vez de abrir outro (`WhatsAppWindow.cs`; refeito na v0.9.12). Com mais de um
+aberto, vale o que está na frente dos outros:
 
 - **Programa da Microsoft Store:** recebe `whatsapp://send?...` na janela que já existe.
-- **Instalado pelo navegador (Chrome ou Edge):** a janela dele é fechada e reaberta já na conversa. Com ela aberta, o
-  WhatsApp Web ignora links de mensagem (só aproveita os de chamada).
+- **Instalado pelo navegador (Chrome ou Edge):** a janela dele é fechada e reaberta já na conversa, no mesmo perfil, então
+  continua conectado. Com ela aberta, o WhatsApp Web ignora links de mensagem (só aproveita os de chamada), e a barra de
+  endereço dela não aceita texto. Espera até 20 s ela fechar: antes desistia em 4 s e abria um segundo no navegador padrão.
 - **Aba do Chrome ou do Edge:** troca o endereço dessa aba.
-- **Fechado, em outro navegador, ou se algo falhar:** abre no navegador padrão, como antes. O log diz qual caso foi.
+- **Se não der:** abre uma aba no mesmo navegador e perfil, onde já está conectado; nunca em outro navegador.
+- **Fechado:** abre onde foi usado por último (`WhatsAppPlaces`: só nomes e datas de pastas do Chrome, do Edge, do Firefox e
+  do programa da Store). Se foi no Firefox, ou se não achou nada, usa o navegador padrão.
+
+O código do WhatsApp instalado muda conforme a versão do site, e o Chrome encurta esse código na identificação da janela:
+por isso ele é lido da pasta do perfil. O log diz qual caso foi e quanto demorou.
 
 ## Visual (v0.9.6)
 

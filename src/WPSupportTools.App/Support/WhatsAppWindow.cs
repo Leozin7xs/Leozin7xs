@@ -4,51 +4,83 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
+using WPSupportTools.Core.Modules;
 
 namespace WPSupportTools.App.Support;
 
 /// <summary>
-/// Leva a mensagem para o WhatsApp que já está aberto, em vez de abrir outro. Reconhece as três formas de usar:
-/// o programa da Microsoft Store, o "instalado" pelo navegador e a aba do Chrome ou do Edge.
+/// Leva a mensagem para o WhatsApp que a pessoa usa, em vez de abrir outro. Reconhece as três formas de usar: o programa da
+/// Microsoft Store, o "instalado" pelo navegador e a aba do Chrome ou do Edge.
 /// Só lê a barra do navegador (abas e endereço); nunca lê conversas nem envia nada.
 /// </summary>
 internal static partial class WhatsAppWindow
 {
     private const string BrowserWindowClass = "Chrome_WidgetWin_1";   // Chrome, Edge e os outros feitos do Chromium
-    private const string InstalledAppId = "hnpfjngllnobngcgfapefoaidbinmjnm";   // web.whatsapp.com instalado pelo navegador
     private static readonly string[] StoreProcesses = ["WhatsApp", "WhatsApp.Root"];
-    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(8);
+
+    /// <summary>PC de unidade é lento, e um WhatsApp cheio de conversas demora: desistir cedo abriria um segundo.</summary>
+    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan OpenAgainWithin = TimeSpan.FromSeconds(30);
 
     /// <param name="webLink">https://web.whatsapp.com/send?...</param>
     /// <param name="appLink">whatsapp://send?... (o mesmo pedido, para o programa da Store)</param>
-    /// <returns>Onde a mensagem foi parar, para o log; null se não havia WhatsApp aberto (ou não deu para usar).</returns>
+    /// <returns>Onde a mensagem foi parar, para o log; null = não dá para saber onde a pessoa usa: abre no navegador padrão.</returns>
     public static string? TryOpen(string webLink, string appLink)
     {
         var windows = OpenWindows();
         var store = StoreProcesses.SelectMany(Process.GetProcessesByName).Select(p => (uint)p.Id).ToHashSet();
+        bool IsStore(Window w) => store.Contains(w.ProcessId) || (store.Count > 0 && w is { Class: "ApplicationFrameWindow", Title: "WhatsApp" });
+        bool IsBrowser(Window w) => w.Class == BrowserWindowClass && !IsInstalledSite(w) && !IsStore(w);
 
-        if (store.Count > 0 && windows.Any(w => store.Contains(w.ProcessId) || w is { Class: "ApplicationFrameWindow", Title: "WhatsApp" }))
-            return OpenInStoreApp(appLink);
-
-        if (windows.FirstOrDefault(IsInstalledFromBrowser) is { } app && OpenInInstalledApp(app, webLink))
-            return "app do navegador";
-
-        var clock = Stopwatch.StartNew();
-        foreach (var window in windows.Where(w => w.Class == BrowserWindowClass && !IsInstalledSite(w)))
+        // Com mais de um aberto, vale o que está na frente dos outros: é o que a pessoa está usando.
+        foreach (var window in windows)
         {
-            if (clock.Elapsed > GiveUpAfter)
-                break;
-            if (OpenInTab(window, webLink, clock))
-                return "aba do navegador";
+            if (IsStore(window))
+                return OpenInStoreApp(appLink);
+            if (IsInstalledFromBrowser(window))
+                return OpenInInstalledApp(window, webLink);
+            if (IsBrowser(window) && IsWhatsAppTitle(window.Title) && OpenInTab(window, webLink) is { } used)   // o título é o da aba da frente
+                return used;
         }
 
-        return store.Count > 0 ? OpenInStoreApp(appLink) : null;   // aberto só perto do relógio
+        // Numa aba escondida atrás de outra.
+        var clock = Stopwatch.StartNew();
+        foreach (var window in windows.Where(w => IsBrowser(w) && !IsWhatsAppTitle(w.Title)).TakeWhile(_ => clock.Elapsed < GiveUpAfter))
+        {
+            if (OpenInTab(window, webLink) is { } used)
+                return used;
+        }
+
+        return store.Count > 0 ? OpenInStoreApp(appLink) : OpenWhereItWasUsed(webLink, appLink);   // aberto só perto do relógio, ou fechado
     }
+
+    private static bool IsWhatsAppTitle(string title) => title.Contains("WhatsApp", StringComparison.OrdinalIgnoreCase);
 
     private static string OpenInStoreApp(string appLink)
     {
         Process.Start(new ProcessStartInfo(appLink) { UseShellExecute = true })?.Dispose();
         return "programa do WhatsApp";
+    }
+
+    /// <summary>
+    /// Nenhum aberto: abre onde foi usado por último, que é onde está conectado. No navegador padrão poderia ser outro, e o
+    /// WhatsApp pediria o código de novo.
+    /// </summary>
+    private static string? OpenWhereItWasUsed(string webLink, string appLink)
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var place = WhatsAppPlaces.InBrowsers(local).FirstOrDefault(p => p.LastUse is not null);
+        var store = WhatsAppPlaces.StoreLastUse(local);
+        var firefox = WhatsAppPlaces.FirefoxLastUse(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+
+        if (firefox is not null && !(place?.LastUse > firefox) && !(store > firefox))
+            return null;
+        if (store is not null && !(place?.LastUse > store))
+            return OpenInStoreApp(appLink) + ", que estava fechado";
+        if (place is null)
+            return null;
+        Start(place.Browser, place, webLink);
+        return (place.InstalledId is null ? "navegador onde é usado" : "app do navegador") + ", que estava fechado";
     }
 
     // ---------------- Instalado pelo navegador ----------------
@@ -58,80 +90,104 @@ internal static partial class WhatsAppWindow
         w.AppId.Contains("_crx_", StringComparison.Ordinal) || w.AppId.EndsWith("!App", StringComparison.Ordinal);
 
     private static bool IsInstalledFromBrowser(Window w) =>
-        w.Class == BrowserWindowClass && IsInstalledSite(w) && w.Title.Contains("WhatsApp", StringComparison.OrdinalIgnoreCase);
+        w.Class == BrowserWindowClass && IsInstalledSite(w) &&
+        (IsWhatsAppTitle(w.Title) || w.AppId.StartsWith("web.whatsapp.com-", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Fecha a janela dele e abre a mesma já na conversa: no fim, continua uma só. Mandar o endereço com ela aberta não
-    /// serve: o navegador entrega, mas o WhatsApp Web só aproveita links de chamada e ignora os de mensagem.
+    /// Fecha a janela dele e abre a mesma já na conversa: no fim, continua uma só, e conectada. Mandar o endereço com ela aberta
+    /// não serve: o navegador entrega, mas o WhatsApp Web só aproveita links de chamada e ignora os de mensagem. A barra de
+    /// endereço dessa janela não aceita texto, então também não dá para só recarregar a página.
     /// </summary>
-    private static bool OpenInInstalledApp(Window window, string webLink)
+    private static string? OpenInInstalledApp(Window window, string webLink)
     {
-        string? browser;
-        using (var process = Process.GetProcessById((int)window.ProcessId))
-            browser = process.MainModule?.FileName;
-        if (browser is null)
-            return false;
+        var browser = ProgramOf(window);
+        var places = WhatsAppPlaces.InBrowsers(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        if (WhatsAppPlaces.OfWindow(places, Path.GetFileName(browser), window.AppId) is not { } place)
+            return OpenNewTab(browser, null, webLink, "não achei a instalação do app do navegador");
 
-        var start = new ProcessStartInfo(browser) { UseShellExecute = false };
-        if (ProfileOf(window, Path.GetDirectoryName(browser)!) is { } profile)
-            start.ArgumentList.Add($"--profile-directory={profile}");
-        start.ArgumentList.Add($"--app-id={InstalledAppId}");
-        start.ArgumentList.Add($"--app-launch-url-for-shortcuts-menu-item={webLink}");
-
-        // Se ele pedir confirmação para sair (uma chamada em andamento, por exemplo), não insiste.
+        var clock = Stopwatch.StartNew();
         PostMessage(window.Handle, 0x0010, 0, 0);   // WM_CLOSE
-        for (var waited = 0; IsWindow(window.Handle); waited += 100)
+        var shown = false;
+        while (IsWindow(window.Handle))
         {
-            if (waited >= 4000)
-                return false;
+            if (clock.Elapsed > GiveUpAfter)
+                return OpenNewTab(browser, place, webLink, "o app do navegador não fechou");
+            if (!shown && clock.Elapsed > TimeSpan.FromSeconds(3))
+            {
+                shown = true;
+                SetForegroundWindow(window.Handle);   // pode estar perguntando se é para sair mesmo
+            }
             Thread.Sleep(100);
         }
-        Process.Start(start)?.Dispose();
-        return true;
+        var closed = clock.ElapsedMilliseconds;
+
+        clock.Restart();
+        Start(browser, place, webLink);
+        while (!OpenWindows().Any(IsInstalledFromBrowser))
+        {
+            if (clock.Elapsed > OpenAgainWithin)
+                return OpenNewTab(browser, place, webLink, "o app do navegador não abriu de novo");
+            Thread.Sleep(250);
+        }
+        return $"app do navegador, {place.Profile}: fechou em {closed} ms e abriu em {clock.ElapsedMilliseconds} ms";
     }
 
-    /// <summary>Perfil do navegador em que ele foi instalado, lido do atalho. Null: o navegador usa o último perfil.</summary>
-    private static string? ProfileOf(Window window, string browserFolder)
+    /// <summary>Último recurso com o WhatsApp aberto: uma aba no mesmo navegador e perfil, onde ele já está conectado.</summary>
+    private static string OpenNewTab(string browser, WhatsAppPlace? place, string webLink, string reason)
     {
-        var profiles = new List<string>();
-        var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        try
-        {
-            foreach (var folder in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory })
-            {
-                var path = Environment.GetFolderPath(folder);
-                if (!Directory.Exists(path))
-                    continue;
-                foreach (var file in Directory.EnumerateFiles(path, "*WhatsApp*.lnk", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
-                {
-                    dynamic shortcut = ((dynamic)shell).CreateShortcut(file);
-                    string target = shortcut.TargetPath, arguments = shortcut.Arguments;
-                    if (target.StartsWith(browserFolder, StringComparison.OrdinalIgnoreCase) &&
-                        arguments.Contains(InstalledAppId, StringComparison.Ordinal) && ProfileArgument().Match(arguments) is { Success: true } match)
-                        profiles.Add(match.Groups["quoted"].Success ? match.Groups["quoted"].Value : match.Groups["plain"].Value);
-                }
-            }
-        }
-        finally
-        {
-            Marshal.FinalReleaseComObject(shell);
-        }
+        Start(browser, place is null ? null : place with { InstalledId = null }, webLink);
+        return $"nova aba no mesmo navegador: {reason}";
+    }
 
-        // Fora do perfil principal, a identificação da janela termina com o nome dele, sem espaços.
-        return profiles.FirstOrDefault(p => window.AppId.EndsWith("." + p.Replace(" ", ""), StringComparison.OrdinalIgnoreCase)) ??
-               profiles.FirstOrDefault(p => p == "Default") ?? profiles.FirstOrDefault();
+    private static void Start(string browser, WhatsAppPlace? place, string webLink)
+    {
+        var start = new ProcessStartInfo(browser) { UseShellExecute = true };   // só com o nome, o Windows acha o navegador instalado
+        if (place is not null)
+            start.ArgumentList.Add($"--profile-directory={place.Profile}");
+        if (place?.InstalledId is { } id)
+        {
+            start.ArgumentList.Add($"--app-id={id}");
+            start.ArgumentList.Add($"--app-launch-url-for-shortcuts-menu-item={webLink}");
+        }
+        else
+        {
+            start.ArgumentList.Add(webLink);
+        }
+        Process.Start(start)?.Dispose();
+    }
+
+    private static string ProgramOf(Window window)
+    {
+        using var process = Process.GetProcessById((int)window.ProcessId);
+        return process.MainModule!.FileName;
     }
 
     // ---------------- Aba do navegador ----------------
 
-    private static bool OpenInTab(Window window, string webLink, Stopwatch clock)
+    /// <returns>Null se esta janela não tem o WhatsApp.</returns>
+    private static string? OpenInTab(Window window, string webLink)
     {
+        var clock = Stopwatch.StartNew();
+        bool? used = null;
+        for (var attempt = 0; attempt < 2 && used is not true; attempt++)
+        {
+            used = NavigateTab(window, webLink, clock) ?? used;
+            if (used is null)
+                return null;
+        }
+        return used is true ? "aba do navegador" : OpenNewTab(ProgramOf(window), null, webLink, "a aba não aceitou o endereço");
+    }
+
+    /// <returns>Null: não é o WhatsApp. False: é, mas não deu.</returns>
+    private static bool? NavigateTab(Window window, string webLink, Stopwatch clock)
+    {
+        bool? found = null;
         try
         {
             var root = AutomationElement.FromHandle(window.Handle);
-            var tab = Find(root, ControlType.TabItem).FirstOrDefault(t => t.Current.Name.Contains("WhatsApp", StringComparison.OrdinalIgnoreCase));
+            var tab = Find(root, ControlType.TabItem).FirstOrDefault(t => IsWhatsAppTitle(t.Current.Name));
             if (tab is null)
-                return false;
+                return null;
 
             BringToFront(window.Handle);
             ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
@@ -140,8 +196,9 @@ internal static partial class WhatsAppWindow
             // Confere pelo endereço: uma aba com "WhatsApp" só no título (uma busca, uma notícia) não serve.
             var address = Find(root, ControlType.Edit).FirstOrDefault(e => ReadAddress(e) is { } text && WhatsAppAddress().IsMatch(text));
             if (address is null)
-                return false;
+                return null;
 
+            found = false;
             address.SetFocus();
             ((ValuePattern)address.GetCurrentPattern(ValuePattern.Pattern)).SetValue(webLink);
             Thread.Sleep(200);
@@ -155,7 +212,7 @@ internal static partial class WhatsAppWindow
         }
         catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException or TimeoutException)
         {
-            return false;   // a aba fechou no meio, ou o navegador não deixou: abre do jeito normal
+            return found;   // a aba fechou no meio, ou o navegador não deixou
         }
     }
 
@@ -169,9 +226,6 @@ internal static partial class WhatsAppWindow
 
     [GeneratedRegex(@"^(https://)?web\.whatsapp\.com(/|$)", RegexOptions.IgnoreCase)]
     private static partial Regex WhatsAppAddress();
-
-    [GeneratedRegex("""--profile-directory=(?:"(?<quoted>[^"]+)"|(?<plain>\S+))""")]
-    private static partial Regex ProfileArgument();
 
     // ---------------- Windows ----------------
 
