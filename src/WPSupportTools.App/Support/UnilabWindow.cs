@@ -78,9 +78,11 @@ internal sealed class UnilabWindow : IUnilabScreen
             {
                 if (!saved)
                 {
-                    foreach (var cancel in new[] { "cancel-rule-btn", "cancel-settings-btn" })
-                        if (window.Find(cancel) is { } button)
-                            Click(button);
+                    // Com a regra aberta, o botão de trás só aparece depois que ela fecha.
+                    if (window.Find("cancel-rule-btn") is { } rule)
+                        Click(rule);
+                    if (await window.TryFindAsync("cancel-settings-btn", TimeSpan.FromSeconds(3)) is { } settings)
+                        Click(settings);
                 }
             }
         }, cancellationToken);
@@ -93,13 +95,14 @@ internal sealed class UnilabWindow : IUnilabScreen
         foreach (var index in Enumerable.Range(0, editors.Count))
         {
             Click(window.EditButtons()[index]);
-            if (string.Equals(TextOf(await window.FindAsync("rule-pdf-folder")), rule.Folder, StringComparison.OrdinalIgnoreCase))
+            await window.FindAsync("save-rule-btn");
+            if (window.Find("rule-pdf-folder") is { } folder && string.Equals(TextOf(folder), rule.Folder, StringComparison.OrdinalIgnoreCase))
             {
                 found = true;
                 break;
             }
             Click(await window.FindAsync("cancel-rule-btn"));
-            await window.UntilAsync(() => window.Find("rule-pdf-folder") is null, "a regra não fechou");
+            await window.UntilAsync(() => window.Find("save-rule-btn") is null, "a regra não fechou");
         }
         if (!found)
         {
@@ -112,7 +115,7 @@ internal sealed class UnilabWindow : IUnilabScreen
         await window.ChooseAsync("rule-pdf-download", rule.PrinterName is null ? "Nao" : "Sim");
         await window.ChooseAsync("rule-pdf-print", rule.PrinterName is not null && rule.Print ? "Sim" : "Nao");
         Click(await window.FindAsync("save-rule-btn"));
-        await window.UntilAsync(() => window.Find("rule-pdf-folder") is null, "a regra não foi aceita");
+        await window.UntilAsync(() => window.Find("save-rule-btn") is null, "a regra não foi aceita");
     }
 
     /// <summary>"Parar impressão" (2.0.0) ou "Parar TSPrint" (0.1.58): a impressão está ligada.</summary>
@@ -208,14 +211,15 @@ internal sealed class UnilabWindow : IUnilabScreen
             else
             {
                 // O botão "Impressão" da barra lateral tem nome interno; o da seção, não.
-                var section = All(ControlType.Button).FirstOrDefault(b => b.Current.AutomationId.Length == 0 && b.Current.Name.Trim() is var text && (text == name || text == plainName));
+                var section = Buttons(root).FirstOrDefault(b => b.Current.AutomationId.Length == 0 && b.Current.Name.Trim() is var text && (text == name || text == plainName));
                 Click(section ?? throw new ScreenException($"não achei a seção {name}"));
             }
             await FindAsync(proof);
         }
 
+        /// <summary>Os das pastas; a lista de baixo (texto) tem botões iguais.</summary>
         public IReadOnlyList<AutomationElement> EditButtons() =>
-            [.. All(ControlType.Button).Where(b => b.Current.Name is var n && (n == "✎" || n.StartsWith("Editar regra", StringComparison.Ordinal)))];
+            [.. Buttons(Find("pdf-rules-body") ?? root).Where(b => b.Current.Name is var n && (n == "✎" || n.StartsWith("Editar regra", StringComparison.Ordinal)))];
 
         public async Task ChooseAsync(string id, string option)
         {
@@ -237,7 +241,7 @@ internal sealed class UnilabWindow : IUnilabScreen
         private static IEnumerable<AutomationElement> Items(AutomationElement from) =>
             from.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem)).Cast<AutomationElement>();
 
-        private IEnumerable<AutomationElement> All(ControlType type) =>
-            root.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type)).Cast<AutomationElement>();
+        private static IEnumerable<AutomationElement> Buttons(AutomationElement from) =>
+            from.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>();
     }
 }

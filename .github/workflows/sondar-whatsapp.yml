@@ -11,7 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         url: ["https://uniware.com.br/updates/cloud/novo/Unilab-0.1.58-win-x64.exe", "https://updates.uniware.com.br/unilab-cloud/Unilab-2.0.0-win-x64.exe"]
-        minimizado: [nao]
+        minimizado: [nao, sim]
+    name: ${{ contains(matrix.url, '0.1.58') && 'v1' || 'v2' }}-${{ matrix.minimizado }}
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
@@ -22,12 +23,14 @@ jobs:
       - shell: powershell
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
-          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 imp.unilab.app.br`n127.0.0.1 ssl.unilab.app.br`n127.0.0.1 web.unilab.app.br`n127.0.0.1 updates.uniware.com.br.invalid"
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 imp.unilab.app.br`n127.0.0.1 ssl.unilab.app.br`n127.0.0.1 web.unilab.app.br"
           dotnet build tela -c Release -o fora --nologo -v q
           Start-Service Spooler; Add-PrinterDriver -Name 'Generic / Text Only'; Add-PrinterPort -Name 'C:\a.txt'; Add-PrinterPort -Name 'C:\b.txt'
           Add-Printer -Name 'Impressora A' -DriverName 'Generic / Text Only' -PortName 'C:\a.txt'; Add-Printer -Name 'Impressora B' -DriverName 'Generic / Text Only' -PortName 'C:\b.txt'
           curl.exe -sSf -o u.exe '${{ matrix.url }}'; $p = Start-Process .\u.exe /S -PassThru; $p.WaitForExit(120000) | Out-Null
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 updates.uniware.com.br"   # sem se atualizar no meio
           New-Item -ItemType Directory -Force C:\rede_unilab\dados\Unilab\data | Out-Null
           [IO.File]::WriteAllText('C:\rede_unilab\dados\Unilab\data\config.json', '{"user":"@00000ensaio01","environment":"https","tsprint":{"enabled":true,"baseUrl":"http://imp.unilab.app.br:3080/tsprint","codAdm":"00000","rdpUser":"00000ensaio01","password":"errada","pdfRules":[{"folder":"pdf","printerName":"Microsoft Print to PDF","download":true,"print":false},{"folder":"root","printerName":"Impressora A","download":false,"print":false}],"textRules":[]}}')
           Start-Process C:\Rede_Unilab\Unilab\Unilab.exe; Start-Sleep 12
+          if ('${{ matrix.minimizado }}' -eq 'sim') { Add-Type -Name J -Namespace N -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'; Get-Process Unilab | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [N.J]::ShowWindow($_.MainWindowHandle, 6) }; Start-Sleep 2 }
           .\fora\tela.exe
