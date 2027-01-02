@@ -2,7 +2,7 @@
 #   1. WPST_SENHA_TECNICO  a senha que o técnico digita para abrir a Área do técnico (perguntada aqui, não aparece na tela)
 #   2. WPST_RUSTDESK       o servidor do RustDesk, lido do RustDesk já configurado NESTE computador
 # Nada é mostrado na tela nem gravado em arquivo. Depois, gere a versão de novo para valer.
-param([string]$Repositorio = 'Leozin7xs/Leozin7xs')
+param([string]$Repositorio = 'grupowp-ti/wp-support-tools')
 
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false)   # acentos chegam certos ao gh

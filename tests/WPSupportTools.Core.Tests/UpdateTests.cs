@@ -92,9 +92,9 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Theory]
-    [InlineData("https://github.com/Leozin7xs/Leozin7xs/releases/download/unidades/latest.json", true)]
+    [InlineData("https://github.com/grupowp-ti/wp-support-tools/releases/download/unidades/latest.json", true)]
     [InlineData("https://objects.githubusercontent.com/github-production-release-asset/x", true)]
-    [InlineData("http://github.com/Leozin7xs/x", false)]                 // sem HTTPS
+    [InlineData("http://github.com/grupowp-ti/x", false)]                 // sem HTTPS
     [InlineData("https://github.com.site-falso.com/x", false)]
     [InlineData("https://exemplo.com/WPSupportTools.exe", false)]
     public void Only_github_addresses_are_followed(string url, bool expected) =>

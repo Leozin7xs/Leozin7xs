@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.13):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.14):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -569,7 +569,7 @@ Guia completo: **[docs/instalacao-e-atualizacao.md](docs/instalacao-e-atualizaca
 
 - O técnico instala uma vez por PC ("Instalar neste computador", no rodapé): programa em Program Files,
   atalho e o **serviço do Windows**, que faz as etapas de administrador **sem pedir senha**.
-- Versões de teste: https://github.com/Leozin7xs/Leozin7xs/releases/latest
+- Versões de teste: https://github.com/grupowp-ti/wp-support-tools/releases/latest
 - As unidades só recebem o que for aprovado no botão **Actions → "Publicar para as unidades"**,
   assinado com a chave da WP; o serviço procura a cada 10 min (até a v0.9.2, a cada 6 h),
   confere a assinatura e deixa a versão nova pronta ao lado do programa. A janela aberta mostra "Nova atualização

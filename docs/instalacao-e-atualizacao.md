@@ -52,7 +52,7 @@ segredo do GitHub (`WPST_TSPRINT_TOKEN`) e entra no `.exe` só na compilação d
 
    ```powershell
    $g = (Get-Content 'C:\Rede_Unilab\TSPrint\conf\geral_cnf.data' -Raw -Encoding UTF8).TrimStart([char]0xFEFF) | ConvertFrom-Json
-   gh secret set WPST_TSPRINT_TOKEN --repo Leozin7xs/Leozin7xs --body $g.token
+   gh secret set WPST_TSPRINT_TOKEN --repo grupowp-ti/wp-support-tools --body $g.token
    ```
 
    Sem o GitHub CLI (`gh`): rode só a 1ª linha e depois `Set-Clipboard -Value $g.token`, e cole em
@@ -79,7 +79,7 @@ vão direto para os segredos do GitHub (`WPST_SENHA_TECNICO` e `WPST_RUSTDESK`).
 
 ## 2. Instalar num computador (técnico, uma vez por PC)
 
-1. Baixe o `.exe` de teste aprovado: https://github.com/Leozin7xs/Leozin7xs/releases/latest
+1. Baixe o `.exe` de teste aprovado: https://github.com/grupowp-ti/wp-support-tools/releases/latest
    (ou do release **unidades**, depois da primeira publicação).
 2. Abra o `.exe` (pelo LDesk/Hashdesk, se for remoto) e clique em **"Instalar neste computador"**,
    no rodapé.

@@ -5,10 +5,13 @@ namespace WPSupportTools.Core.Updates;
 /// <summary>De onde as unidades buscam atualizações (só leitura, nada é enviado).</summary>
 public static class UpdateConstants
 {
-    /// <summary>Versão aprovada para as unidades (release "unidades" no GitHub).</summary>
-    public const string ManifestUrl = "https://github.com/Leozin7xs/Leozin7xs/releases/download/unidades/latest.json";
+    /// <summary>
+    /// Versão aprovada para as unidades (release "unidades" no GitHub). Até a v0.9.13 o endereço era Leozin7xs/Leozin7xs: o
+    /// GitHub encaminha para este enquanto ninguém criar outro repositório com aquele nome.
+    /// </summary>
+    public const string ManifestUrl = "https://github.com/grupowp-ti/wp-support-tools/releases/download/unidades/latest.json";
 
-    public const string ExecutableUrl = "https://github.com/Leozin7xs/Leozin7xs/releases/download/unidades/WPSupportTools.exe";
+    public const string ExecutableUrl = "https://github.com/grupowp-ti/wp-support-tools/releases/download/unidades/WPSupportTools.exe";
 
     /// <summary>Únicos endereços aceitos (o GitHub redireciona os downloads para githubusercontent.com).</summary>
     public static bool IsAllowedHost(Uri uri) =>
