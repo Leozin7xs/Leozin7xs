@@ -51,9 +51,28 @@ public static class TSPrintFolderPrinter
     /// Só o valor de PRINTERNAME dessa pasta muda: o resto do texto fica exatamente igual.
     /// Null se não houver a pasta com PRINTERNAME ou o arquivo não for reconhecido.
     /// </summary>
-    public static string? WithPrinter(string? config, IReadOnlyCollection<string> folders, string printerName)
+    public static string? WithPrinter(string? config, IReadOnlyCollection<string> folders, string printerName) =>
+        !string.IsNullOrWhiteSpace(printerName) && With(config, folders, "PRINTERNAME", _ => printerName.Trim()) is { } result &&
+        PrinterOf(result, folders) == printerName.Trim()
+            ? result
+            : null;
+
+    /// <summary>
+    /// O mesmo arquivo com DOWNLOAD e PRINT da pasta em "Sim". Null se já estavam, se não houver a pasta ou se o arquivo não
+    /// for reconhecido.
+    /// </summary>
+    public static string? WithPrintingOn(string? config, IReadOnlyCollection<string> folders)
     {
-        if (string.IsNullOrWhiteSpace(config) || string.IsNullOrWhiteSpace(printerName))
+        static string? On(string value) => value.Trim().StartsWith('N') || value.Trim().StartsWith('n') ? "Sim" : null;
+        var download = With(config, folders, "DOWNLOAD", On);
+        return With(download ?? config, folders, "PRINT", On) ?? download;
+    }
+
+    /// <summary>Troca só o valor de um campo de texto da pasta. Null se não há o que trocar.</summary>
+    /// <param name="change">Valor atual → novo; null = fica como está.</param>
+    private static string? With(string? config, IReadOnlyCollection<string> folders, string field, Func<string, string?> change)
+    {
+        if (string.IsNullOrWhiteSpace(config))
             return null;
 
         var bytes = Encoding.UTF8.GetBytes(config.TrimStart('﻿'));
@@ -64,7 +83,7 @@ public static class TSPrintFolderPrinter
                 return null;
 
             string? property = null, folder = null;
-            (int Start, int Length)? nameToken = null;
+            (int Start, int Length, string Value)? found = null;
 
             while (reader.Read())
             {
@@ -72,7 +91,7 @@ public static class TSPrintFolderPrinter
                 {
                     case JsonTokenType.StartObject when reader.CurrentDepth == 1:
                         folder = null;
-                        nameToken = null;
+                        found = null;
                         break;
 
                     case JsonTokenType.PropertyName when reader.CurrentDepth == 2:
@@ -82,22 +101,20 @@ public static class TSPrintFolderPrinter
                     case JsonTokenType.String when reader.CurrentDepth == 2 && property is not null:
                         if (string.Equals(property, "FOLDER", StringComparison.OrdinalIgnoreCase))
                             folder = reader.GetString();
-                        else if (string.Equals(property, "PRINTERNAME", StringComparison.OrdinalIgnoreCase))
-                            nameToken = ((int)reader.TokenStartIndex, reader.ValueSpan.Length + 2);   // com as aspas
+                        else if (string.Equals(property, field, StringComparison.OrdinalIgnoreCase))
+                            found = ((int)reader.TokenStartIndex, reader.ValueSpan.Length + 2, reader.GetString()!);   // com as aspas
                         property = null;
                         break;
 
                     case JsonTokenType.EndObject when reader.CurrentDepth == 1:
                         if (!IsFolder(folder, folders))
                             break;
-                        if (nameToken is not { } token)
+                        if (found is not { } token || change(token.Value) is not { } value)
                             return null;
 
-                        var result =
-                            Encoding.UTF8.GetString(bytes, 0, token.Start) +
-                            Quote(printerName.Trim()) +
-                            Encoding.UTF8.GetString(bytes, token.Start + token.Length, bytes.Length - token.Start - token.Length);
-                        return PrinterOf(result, folders) == printerName.Trim() ? result : null;
+                        return Encoding.UTF8.GetString(bytes, 0, token.Start) +
+                               Quote(value) +
+                               Encoding.UTF8.GetString(bytes, token.Start + token.Length, bytes.Length - token.Start - token.Length);
 
                     default:
                         if (reader.CurrentDepth == 2)

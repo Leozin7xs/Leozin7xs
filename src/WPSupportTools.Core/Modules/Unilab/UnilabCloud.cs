@@ -66,7 +66,10 @@ public static partial class UnilabCloud
     /// das pastas informadas. Os demais campos ficam como estão; sem arquivo, começa do padrão do UniLab.
     /// Null se o arquivo existir mas não for reconhecido.
     /// </summary>
-    public static Result? Apply(string? current, string? license, string? password, IReadOnlyList<PrinterRule> rules)
+    /// <param name="maximize">
+    /// Só ao instalar. Nos botões de impressora, cada mudança fecha e reabre o UniLab, e isso não vale perder um atendimento.
+    /// </param>
+    public static Result? Apply(string? current, string? license, string? password, IReadOnlyList<PrinterRule> rules, bool maximize = false)
     {
         JsonObject config;
         if (string.IsNullOrWhiteSpace(current))
@@ -93,7 +96,8 @@ public static partial class UnilabCloud
             return new Result(config.ToJsonString(Json), changes);   // sem licença não há o que derivar
 
         Set(config, "user", license, "licença", changes);
-        Set(config, "startMaximized", true, "iniciar maximizado", changes);
+        if (maximize)
+            Set(config, "startMaximized", true, "iniciar maximizado", changes);
 
         if (config["tsprint"] is not JsonObject tsprint)
         {

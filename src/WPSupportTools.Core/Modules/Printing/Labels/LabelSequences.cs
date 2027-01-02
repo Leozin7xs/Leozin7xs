@@ -30,16 +30,7 @@ public static class LabelSequences
             // Windows sem conseguir listar as impressoras: reinicia o serviço aqui mesmo e procura de novo.
             new ConditionalProcedure(new RestartPrintSpoolerProcedure(platform), LabelState.OnlyIfSpoolerHung),
             new ConditionalProcedure(new LocateLabelPrinterProcedure(platform, again: true), LabelState.OnlyIfSpoolerHung),
-            // A funcionária já disse que "não sai nada": qualquer documento parado na fila da Zebra conta.
-            new CheckPrintQueueProcedure(platform, LabelPrinter, anyPendingJobIsStuck: true),
-            new ConditionalProcedure(new CancelStuckJobsProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
-            new ConditionalProcedure(new StopPrintSpoolerProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
-            new ConditionalProcedure(new ClearSpoolFilesProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
-            new ConditionalProcedure(new StartPrintSpoolerProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
-            new ConditionalProcedure(new CancelStuckJobsProcedure(platform, afterRestart: true), PrintingFixSequence.OnlyIfQueueStuck),
-            // Compartilhada por outro computador e a fila não limpou: exclui e conecta de novo, como o técnico.
-            new ConditionalProcedure(new ReconnectSharedPrinterProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
-            new ConditionalProcedure(new RecheckPrintQueueProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
+            .. ClearQueue(platform),
             new ConfigureTSPrintServerProcedure(platform),
             new SelectTSPrintLabelPrinterProcedure(platform),
             new CheckTSPrintProcedure(platform),
@@ -52,7 +43,7 @@ public static class LabelSequences
         transferableStateKeys: [PrintingState.TargetPrinters]);
 
     /// <summary>
-    /// "Sai desconfigurada": localizar a Zebra, conferir/corrigir tamanho e orientação,
+    /// "Sai desconfigurada": localizar a Zebra, destravar a fila dela, conferir/corrigir tamanho e orientação,
     /// calibrar, garantir que o TSPrint imprime etiquetas nessa Zebra e imprimir etiqueta de teste.
     /// </summary>
     internal static MaintenanceSequence CreateMisconfigured(PlatformServices platform) => new(
@@ -62,6 +53,8 @@ public static class LabelSequences
             new LocateLabelPrinterProcedure(platform),
             new ConditionalProcedure(new RestartPrintSpoolerProcedure(platform), LabelState.OnlyIfSpoolerHung),
             new ConditionalProcedure(new LocateLabelPrinterProcedure(platform, again: true), LabelState.OnlyIfSpoolerHung),
+            // Fila parada: a calibração e a etiqueta de teste ficariam esperando atrás do documento travado.
+            .. ClearQueue(platform),
             new CheckLabelSizeProcedure(platform),
             new ConditionalProcedure(new FixLabelSizeProcedure(platform),
                 s => s.IsSet(LabelState.SizeNeedsFix) ? null : "Não necessário: o tamanho já está no padrão."),
@@ -73,7 +66,22 @@ public static class LabelSequences
             new ConditionalProcedure(new StartTSPrintProcedure(platform, optional: true), PrintingFixSequence.OnlyIfTSPrintClosed),
             new PrintTestLabelProcedure(platform),
             new ConfirmTSPrintOpenProcedure(platform),
-        ]);
+        ],
+        transferableStateKeys: [PrintingState.TargetPrinters]);
+
+    /// <summary>Na etiquetadora, qualquer documento parado conta: a etiqueta sai em segundos.</summary>
+    private static IProcedure[] ClearQueue(PlatformServices platform) =>
+    [
+        new CheckPrintQueueProcedure(platform, LabelPrinter, anyPendingJobIsStuck: true),
+        new ConditionalProcedure(new CancelStuckJobsProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
+        new ConditionalProcedure(new StopPrintSpoolerProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
+        new ConditionalProcedure(new ClearSpoolFilesProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
+        new ConditionalProcedure(new StartPrintSpoolerProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
+        new ConditionalProcedure(new CancelStuckJobsProcedure(platform, afterRestart: true), PrintingFixSequence.OnlyIfQueueStuck),
+        // Compartilhada por outro computador e a fila não limpou: exclui e conecta de novo, como o técnico.
+        new ConditionalProcedure(new ReconnectSharedPrinterProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
+        new ConditionalProcedure(new RecheckPrintQueueProcedure(platform), PrintingFixSequence.OnlyIfQueueStuck),
+    ];
 
     private static string? LabelPrinter(RunState state) => state.GetText(LabelState.PrinterName);
 }

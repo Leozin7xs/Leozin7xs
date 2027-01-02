@@ -11,7 +11,8 @@ namespace WPSupportTools.Core.Modules.Printing;
 /// </summary>
 /// <param name="Installed">Há algum TSPrint neste computador.</param>
 /// <param name="UsesLegacy">O que falta abrir é o antigo (o app abre); senão, o UniLab novo (o app só avisa).</param>
-internal sealed record TSPrintSituation(bool Installed, bool IsOpen, bool UsesLegacy)
+/// <param name="CloudOpen">O UniLab novo está aberto.</param>
+internal sealed record TSPrintSituation(bool Installed, bool IsOpen, bool UsesLegacy, bool CloudOpen = false)
 {
     public static TSPrintSituation Assess(PlatformServices platform, ProcedureContext context)
     {
@@ -36,7 +37,7 @@ internal sealed record TSPrintSituation(bool Installed, bool IsOpen, bool UsesLe
                     $"UniLab antigo {(oldUnilabOpen ? "aberto" : "fechado")}, " +
                     $"TSPrint antigo {(legacyOpen ? "aberto" : hasLegacy ? "fechado" : "não existe")}; " +
                     $"a unidade usa o {(usesLegacy ? "antigo" : "do UniLab novo")}.");
-        return new TSPrintSituation(true, open, usesLegacy);
+        return new TSPrintSituation(true, open, usesLegacy, cloudOpen);
     }
 
     private static string? ReadLicense(PlatformServices platform, ProcedureContext context)

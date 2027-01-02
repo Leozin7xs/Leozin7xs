@@ -50,14 +50,13 @@ public sealed class PrintTestLabelProcedure(PlatformServices platform) : IProced
     private async Task<IReadOnlyList<string>> WaitDeliveryAsync(
         ProcedureContext context, IReadOnlyList<string> printers, CancellationToken cancellationToken)
     {
-        const PrintJobStatus done = PrintJobStatus.Printed | PrintJobStatus.Complete | PrintJobStatus.Retained;
         var deadline = DateTime.UtcNow + DeliveryWait;
         while (true)
         {
             List<string> waiting;
             try
             {
-                var jobs = platform.PrintQueue.ReadJobs().Where(j => (j.Status & done) == 0).ToList();
+                var jobs = platform.PrintQueue.ReadJobs().Where(j => !Correction.PrintQueueAnalyzer.IsFinished(j.Status)).ToList();
                 waiting = printers.Where(p => jobs.Any(j => string.Equals(j.PrinterName, p, StringComparison.OrdinalIgnoreCase))).ToList();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

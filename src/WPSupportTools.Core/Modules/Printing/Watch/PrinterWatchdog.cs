@@ -168,7 +168,7 @@ public sealed class PrinterWatchdog(PlatformServices platform, IAppLog log)
 
     /// <summary>Já impresso e guardado de propósito na fila ("manter documentos impressos").</summary>
     private static bool IsDone(PrintJobStatus status) =>
-        (status & (PrintJobStatus.Printed | PrintJobStatus.Complete | PrintJobStatus.Retained)) != 0 &&
+        PrintQueueAnalyzer.IsFinished(status) &&
         (status & (PrintJobStatus.Deleting | PrintJobStatus.Error)) == 0;
 
     private static bool IsStuck(Head head, DateTime now)

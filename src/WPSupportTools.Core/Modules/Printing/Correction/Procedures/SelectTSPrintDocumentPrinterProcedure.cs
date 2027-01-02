@@ -91,9 +91,11 @@ public sealed class SelectTSPrintDocumentPrinterProcedure(PlatformServices platf
             : DocumentPrinterSelector.Select(printers, current);
         if (choice.SwitchTo is null)
         {
-            return choice.AlreadyWorking
-                ? ProcedureResult.Ok(choice.Message)
-                : ProcedureResult.Fail(choice.Message);
+            return !choice.AlreadyWorking
+                ? ProcedureResult.Fail(choice.Message)
+                : await new TSPrintPrinterSwitch(platform, executablePath).TurnFolderOnAsync(
+                      context, config, cloud, "root", PrintingConstants.TSPrintDocumentFolders, current!, "os documentos A4", cancellationToken)
+                  ?? ProcedureResult.Ok(choice.Message);
         }
 
         if (cloud)

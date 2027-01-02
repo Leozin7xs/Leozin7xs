@@ -11,7 +11,8 @@ namespace WPSupportTools.Core.Modules.Printing.Correction.Procedures;
 /// <param name="onlyPrinter">Se informado, considera somente a fila desta impressora (ex.: a etiquetadora).</param>
 /// <param name="anyPendingJobIsStuck">
 /// Se verdadeiro, qualquer documento parado na fila conta como travado — usado quando a funcionária já
-/// informou que "não sai nada". Se falso, só documentos com erro contam.
+/// informou que "não sai nada". Se falso, contam os documentos com erro e os claramente parados
+/// (<see cref="PrintQueueAnalyzer.Waiting"/>).
 /// </param>
 public sealed class CheckPrintQueueProcedure(
     PlatformServices platform, Func<RunState, string?>? onlyPrinter = null, bool anyPendingJobIsStuck = false)
@@ -20,6 +21,9 @@ public sealed class CheckPrintQueueProcedure(
     public string Id => "printing.check-queue";
     public string DisplayName => "Verificando fila de impressão";
     public bool RequiresElevation => false;
+
+    /// <summary>Com o spooler ruim, a lista de impressoras pode não vir; aí só valem os documentos com erro.</summary>
+    private static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(10);
 
     public Task<ProcedureResult> ExecuteAsync(ProcedureContext context, CancellationToken cancellationToken)
     {
@@ -64,6 +68,13 @@ public sealed class CheckPrintQueueProcedure(
         var stuckPrinters = anyPendingJobIsStuck
             ? jobs.Select(j => j.PrinterName).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
             : PrintQueueAnalyzer.PrintersWithStuckJobs(jobs);
+        if (!anyPendingJobIsStuck && jobs.Count > 0)
+        {
+            var waiting = PrintQueueAnalyzer.Waiting(jobs, ReadyPrinters(context), platform.Now()).Except(stuckPrinters, StringComparer.OrdinalIgnoreCase).ToList();
+            if (waiting.Count > 0)
+                context.Log($"Documento parado sem o Windows acusar erro: {string.Join(", ", waiting)}.");
+            stuckPrinters = [.. stuckPrinters, .. waiting];
+        }
 
         context.State.Set(PrintingState.QueueNeedsReset, stuckPrinters.Count > 0);
         if (stuckPrinters.Count > 0)
@@ -72,5 +83,25 @@ public sealed class CheckPrintQueueProcedure(
         return Task.FromResult(ProcedureResult.Ok(stuckPrinters.Count > 0
             ? $"Fila travada ({jobs.Count(j => stuckPrinters.Contains(j.PrinterName, StringComparer.OrdinalIgnoreCase))} documento(s) parado(s))."
             : assessment.TotalJobs == 0 ? "Fila sem documentos travados." : "Fila funcionando normalmente."));
+    }
+
+    private IReadOnlyCollection<string> ReadyPrinters(ProcedureContext context)
+    {
+        var listing = Task.Run(platform.Printers.List);
+        try
+        {
+            if (!listing.Wait(ListTimeout))
+                throw new TimeoutException("o Windows não respondeu");
+            return [.. listing.Result
+                .Where(p => DocumentPrinterSelector.IsPhysicalDocumentPrinter(p) && !p.IsConnection && !p.IsOffline && !p.IsPaused &&
+                            p.Problem is null && p.UsbConnected != false)
+                .Select(p => p.Name)];
+        }
+        catch (Exception ex)
+        {
+            _ = listing.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            context.Log($"Não foi possível listar as impressoras para conferir os documentos parados ({(ex.InnerException ?? ex).Message}).");
+            return [];
+        }
     }
 }

@@ -31,6 +31,38 @@ internal sealed class TSPrintPrinterSwitch(
         ApplyAsync(context, () => platform.TSPrintConfig.WritePrinterConfig(updatedConfig),
             $"TSPrint: {what} agora vão para {printer}", cancellationToken);
 
+    /// <summary>
+    /// A pasta já está na impressora certa, mas com "Baixar" ou "Imprimir" em "Não": o TSPrint ignora os documentos dela, sem
+    /// erro nenhum. Liga os dois. Null = já estavam ligados.
+    /// </summary>
+    public async Task<ProcedureResult?> TurnFolderOnAsync(ProcedureContext context, string config, bool cloud, string cloudFolder,
+        IReadOnlyCollection<string> folders, string printer, string what, CancellationToken cancellationToken)
+    {
+        // Com os dois TSPrint no PC, só o que a unidade usa: os dois ligados imprimiriam em dobro.
+        if (TSPrintSituation.Assess(platform, context).UsesLegacy == cloud)
+            return null;
+
+        string? updated;
+        if (cloud)
+        {
+            // A pasta pode ter outro dos nomes aceitos ("etiqueta"): mexe na que existe.
+            var folder = folders.FirstOrDefault(f => Unilab.UnilabCloud.PrinterOf(config, [f]) is not null) ?? cloudFolder;
+            updated = Unilab.UnilabCloud.Apply(config, null, null, [new(folder, printer, Print: true)]) is { Changes.Count: > 0 } result ? result.Json : null;
+        }
+        else
+        {
+            updated = TSPrintFolderPrinter.WithPrintingOn(config, folders);
+        }
+        if (updated is null)
+            return null;
+
+        context.Log($"TSPrint{(cloud ? " do UniLab" : "")}: a pasta d{what} estava com \"Baixar\" ou \"Imprimir\" em \"Não\"; ligando.");
+        var done = $"TSPrint: a impressão d{what} estava desligada na configuração e foi ligada";
+        return cloud
+            ? await ForUnilabCloud(platform).ApplyAsync(context, () => platform.Unilab.WriteCloudConfig(updated), done, cancellationToken)
+            : await ApplyAsync(context, () => platform.TSPrintConfig.WritePrinterConfig(updated), done, cancellationToken);
+    }
+
     /// <param name="write">Grava a configuração (com o TSPrint fechado).</param>
     /// <param name="done">Mensagem de sucesso, sem ponto final.</param>
     public async Task<ProcedureResult> ApplyAsync(

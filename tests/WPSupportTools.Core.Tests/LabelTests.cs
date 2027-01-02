@@ -385,7 +385,7 @@ public sealed class LabelTests : IDisposable
 
         Assert.True(report.FailedStepIndex is null,
             $"etapa {report.FailedStepIndex}: {report.Results[report.FailedStepIndex ?? 0].Message}");
-        var step = report.Results[7];   // labels.tsprint-printer
+        var step = Step(report, LabelSequences.CreateMisconfigured(_fake.Build()), "labels.tsprint-printer");
         Assert.True(step.IsSuccessful, step.Message);
         Assert.Contains("TSPrint antigo:", step.Message);
         Assert.Equal(copy1, TSPrintLabelPrinter.From(_fake.TSPrintPrinterConfig));
@@ -573,7 +573,8 @@ public sealed class LabelTests : IDisposable
         PontaoPc();
         OnlyThisOneIsConnected("nenhuma");
 
-        var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
+        _fake.Queue.InstalledPrinters.UnionWith([PontaoCopy, PontaoOriginal]);
+        var report = await RunAsAdminAsync(LabelSequences.CreateMisconfigured);
 
         // Ajusta todas, mas não diz que deu certo: a etiqueta de teste não saiu de nenhuma.
         Assert.Equal(report.Results.Count - 2, report.FailedStepIndex);
@@ -968,6 +969,9 @@ public sealed class LabelTests : IDisposable
         Assert.Equal(other, ZebraGraphics.WithStandard(other));
     }
 
+    private static ProcedureResult Step(SequenceReport report, MaintenanceSequence sequence, string id) =>
+        report.Results[sequence.Steps.ToList().FindIndex(s => s.Id == id)];
+
     [Fact]
     public async Task Misconfigured_tlp2844_gets_size_and_wp_options()
     {
@@ -979,7 +983,7 @@ public sealed class LabelTests : IDisposable
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         var saved = _fake.Preferences.DevModes[Tlp2844];
         Assert.True(CheckLabelSizeProcedure.IsStandard(saved));
-        Assert.Contains("darkness 13, dithering None, térmico direto, rotação 180°", report.Results[4].Message);
+        Assert.Contains("darkness 13, dithering None, térmico direto, rotação 180°", Step(report, LabelSequences.CreateMisconfigured(_fake.Build()), "labels.fix-size").Message);
     }
 
     [Fact]
@@ -993,7 +997,7 @@ public sealed class LabelTests : IDisposable
         Assert.Equal(SequenceOutcome.Succeeded, report.Outcome);
         Assert.Equal([Zd230], _fake.Preferences.Writes);
         Assert.True(ZebraGraphics.IsStandard(_fake.Preferences.DevModes[Zd230]));
-        Assert.Contains("Clipart", report.Results[4].Message);
+        Assert.Contains("Clipart", Step(report, LabelSequences.CreateMisconfigured(_fake.Build()), "labels.fix-size").Message);
     }
 
     // ---------- "Sai desconfigurada" ----------
@@ -1037,7 +1041,7 @@ public sealed class LabelTests : IDisposable
         var report = await RunAsync(LabelSequences.CreateMisconfigured(_fake.Build()));
 
         Assert.Equal(SequenceOutcome.Failed, report.Outcome);
-        Assert.Equal(4, report.FailedStepIndex);
+        Assert.Equal(ProcedureOutcome.Failure, Step(report, LabelSequences.CreateMisconfigured(_fake.Build()), "labels.fix-size").Outcome);
         Assert.Empty(_fake.Raw.Sent);
     }
 

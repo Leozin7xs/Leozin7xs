@@ -31,6 +31,10 @@ public sealed class SelectTSPrintLabelPrinterProcedure(PlatformServices platform
             ct => UnilabCloudAsync(context, printer, ct), ct => LegacyAsync(context, printer, ct), cancellationToken);
     }
 
+    private Task<ProcedureResult?> TurnOnAsync(ProcedureContext context, string config, bool cloud, string printer, CancellationToken cancellationToken) =>
+        new TSPrintPrinterSwitch(platform, executablePath).TurnFolderOnAsync(
+            context, config, cloud, "etiq", PrintingConstants.TSPrintLabelFolders, printer, "as etiquetas", cancellationToken);
+
     /// <summary>TSPrint antigo (fora do UniLab): pasta "etiq" do arquivo de impressoras.</summary>
     private async Task<ProcedureResult> LegacyAsync(ProcedureContext context, string printer, CancellationToken cancellationToken)
     {
@@ -54,7 +58,8 @@ public sealed class SelectTSPrintLabelPrinterProcedure(PlatformServices platform
 
         var current = TSPrintLabelPrinter.From(config);
         if (current is not null && string.Equals(current, printer.Trim(), StringComparison.OrdinalIgnoreCase))
-            return ProcedureResult.Ok($"O TSPrint já imprime as etiquetas na {printer}.");
+            return await TurnOnAsync(context, config, cloud: false, current, cancellationToken) ??
+                   ProcedureResult.Ok($"O TSPrint já imprime as etiquetas na {printer}.");
 
         var updated = TSPrintLabelPrinter.WithPrinter(config, printer);
         if (updated is null && !TSPrintFolderPrinter.HasFolder(config, PrintingConstants.TSPrintLabelFolders))
@@ -89,7 +94,8 @@ public sealed class SelectTSPrintLabelPrinterProcedure(PlatformServices platform
 
         var current = UnilabCloud.PrinterOf(config, PrintingConstants.TSPrintLabelFolders);
         if (current is not null && string.Equals(current, printer.Trim(), StringComparison.OrdinalIgnoreCase))
-            return ProcedureResult.Ok($"O TSPrint do UniLab já imprime as etiquetas na {printer}.");
+            return await TurnOnAsync(context, config!, cloud: true, current, cancellationToken) ??
+                   ProcedureResult.Ok($"O TSPrint do UniLab já imprime as etiquetas na {printer}.");
 
         if (UnilabCloud.Apply(config, null, null, [new("etiq", printer, Print: true)]) is not { } result)
             return ProcedureResult.Fail("A configuração do UniLab não está num formato reconhecido. Chame o suporte.");

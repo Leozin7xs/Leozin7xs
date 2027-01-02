@@ -175,7 +175,7 @@ public sealed class UnilabTests : IDisposable
             """;
 
         var result = UnilabCloud.Apply(fromApp, License, "S3nh4WPx",
-            [new("root", Brother, true), new("etiq", Zd230, true)])!;
+            [new("root", Brother, true), new("etiq", Zd230, true)], maximize: true)!;
         var config = JsonNode.Parse(result.Json)!;
 
         Assert.Equal(License, (string?)config["user"]);

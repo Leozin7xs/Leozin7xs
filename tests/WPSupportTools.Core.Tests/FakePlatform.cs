@@ -30,6 +30,7 @@ internal sealed class FakePlatform : IDisposable
         Modules.Printing.Correction.Procedures.ClearSpoolFilesProcedure.LockedFileGracePeriod = TimeSpan.Zero;
         Modules.Printing.Correction.Procedures.ReconnectSharedPrinterProcedure.RetryDelay = TimeSpan.Zero;
         Modules.Printing.Correction.Procedures.ConfirmTSPrintOpenProcedure.SettleDelay = TimeSpan.Zero;
+        Modules.Printing.Correction.Procedures.ConfirmTSPrintOpenProcedure.ConnectWait = TimeSpan.Zero;
         Services.OnStart = () =>
         {
             Queue.Unreadable = false;
@@ -417,6 +418,10 @@ internal sealed class FakeUnilab : IUnilabSetup
     public List<string> FoldersDeleted { get; } = [];
     public string? CloudConfig { get; set; }
     public int CloudWrites { get; private set; }
+
+    /// <summary>main.log do UniLab novo. Null = não existe.</summary>
+    public string? CloudLog { get; set; }
+    public string? ReadCloudLog() => CloudLog;
     public List<string> LegacyStartup { get; } = ["Servidor de Impressão.lnk"];
     public List<string> LegacyDesktop { get; } = ["Unilab.lnk"];
     public FakeProcesses? Processes { get; set; }

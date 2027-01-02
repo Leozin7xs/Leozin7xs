@@ -4,7 +4,7 @@ Ferramenta Windows de primeiro atendimento para as unidades do Grupo WP.
 O funcionário abre o aplicativo, clica em **Corrigir problema de impressão**, e o aplicativo
 executa uma sequência fixa de procedimentos de manutenção, mostrando o progresso passo a passo.
 
-> **Status atual (v0.9.14):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
+> **Status atual (v0.9.15):** impressão da WP (fila + spooler + TSPrint) e botão **"Instalar o UniLab"**
 > (UniLab novo da Uniware, com licença e TSPrint embutido). Nos PCs com o UniLab novo, os botões de impressora
 > conferem o TSPrint dele; se o PC também tiver o TSPrint antigo (unidades que usam as duas versões), arrumam os dois.
 
@@ -115,6 +115,12 @@ v0.9.7, com a fila travada, o app pulava essa parte (caso de Petrópolis), e "Sa
 - **Os dois:** UniLab novo sem licença, ou unidade trabalhando no UniLab antigo → abre o TSPrint antigo. Exceção: o novo
   também está aberto com o mesmo usuário RDP, porque os dois imprimiriam em dobro.
 - **PC sem TSPrint:** não desfaz o conserto da fila.
+- **Impressão desligada dentro do UniLab (v0.9.15, `UnilabTSPrintLog`):** se o servidor recusa a conexão, o UniLab desliga a
+  impressão e continua aberto. O app lê o `main.log` dele (só os avisos de estado; nomes de documentos não são guardados):
+  desligada ou sem conexão → falha, com o que fazer; documento que falhou há poucos minutos → só avisa.
+- **Pasta com "Baixar" ou "Imprimir" em "Não" (v0.9.15):** com a impressora certa, o TSPrint ignora os documentos sem erro
+  nenhum. Os botões ligam os dois, no TSPrint que a unidade usa.
+- **Não fecha o UniLab à toa (v0.9.15):** "Iniciar maximizado" só é marcado ao instalar.
 
 **Impressora A4 no TSPrint:** só impressoras físicas contam (PDF, XPS, OneNote, fax e Zebras ficam de fora).
 - A do TSPrint está funcionando → nada muda.
@@ -131,7 +137,10 @@ está travada (uma única vez para as etapas 2–6) ou na etapa 10. O processo d
 travadas e mexe somente nelas. O TSPrint é aberto como o próprio usuário, nunca como administrador.
 
 **Fila travada** = há ao menos um documento com status de erro, offline, sem papel, bloqueado ou pedindo
-intervenção. Documento só demorando (sem erro) não conta. Spooler parado ou fila que não responde
+intervenção. Desde a v0.9.15 também conta o que está parado **sem erro nenhum** (`PrintQueueAnalyzer.Waiting`): "Excluindo"
+há mais de 1 min; e, com a impressora A4 pronta, o primeiro da fila esperando há 5 min, ou "Imprimindo" há 10 min sem sair
+página. Documento recente, saindo ou atrás de outro não conta. Em impressora de rede o documento preso fica "Imprimindo,
+Retido": "Retido" sozinho não quer dizer impresso (a vigia e a etiqueta de teste liam assim). Spooler parado ou fila que não responde
 (consulta demora mais de 10 s) também contam como travada.
 
 ### Regras de segurança por etapa
@@ -231,7 +240,7 @@ funcionando), a lista vem direto do serviço de impressão (`EnumPrinters`, nív
 
 ## Etiquetadora (botão "Problema na etiquetadora")
 
-A funcionária escolhe **"Não sai nada"** ou **"Sai desconfigurada"**. Padrão WP em `docs/padrao-etiquetadoras.md`.
+A funcionária escolhe **"Não sai nada"** ou **"Sai desconfigurada"** (desde a v0.9.15, este também limpa a fila travada). Padrão WP em `docs/padrao-etiquetadoras.md`.
 
 **Escolha da etiquetadora:** só drivers `ZDesigner`. **Vale sempre a do TSPrint** (pasta `etiq`: no `config.json`
 do UniLab novo ou, sem ele, no `print_doc_cnf.data` do TSPrint antigo), não importa quantas Zebras estejam

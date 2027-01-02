@@ -233,7 +233,7 @@ public sealed class ConfigureUnilabProcedure(PlatformServices platform) : IProce
                 : "etiquetadora não encontrada; pasta etiq criada sem impressora");
 
         var current = SafeRead(platform.Unilab.ReadCloudConfig);
-        var result = UnilabCloud.Apply(current, license, UnilabCloud.Password(license), rules);
+        var result = UnilabCloud.Apply(current, license, UnilabCloud.Password(license), rules, maximize: true);
         if (result is null)
             return ProcedureResult.Fail("A configuração do UniLab não está num formato reconhecido. Chame o suporte.");
 

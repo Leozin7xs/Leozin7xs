@@ -37,6 +37,9 @@ public interface IUnilabSetup
     /// <summary>config.json do UniLab novo, ou null se ainda não existir.</summary>
     string? ReadCloudConfig();
 
+    /// <summary>Fim do registro do UniLab novo (main.log), ou null se não existir.</summary>
+    string? ReadCloudLog();
+
     /// <summary>Grava o config.json do UniLab novo (com cópia do anterior).</summary>
     void WriteCloudConfig(string content);
 
@@ -164,6 +167,18 @@ internal sealed class WindowsUnilabSetup : IUnilabSetup
 
     public string? ReadCloudConfig() =>
         File.Exists(Modules.Unilab.UnilabCloud.ConfigPath) ? File.ReadAllText(Modules.Unilab.UnilabCloud.ConfigPath) : null;
+
+    public string? ReadCloudLog()
+    {
+        const int tail = 256 * 1024;
+        if (!File.Exists(Modules.Unilab.UnilabTSPrintLog.Path))
+            return null;
+        // O UniLab está escrevendo nele agora.
+        using var file = new FileStream(Modules.Unilab.UnilabTSPrintLog.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        file.Seek(-Math.Min(tail, file.Length), SeekOrigin.End);
+        using var reader = new StreamReader(file, System.Text.Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
 
     public void WriteCloudConfig(string content)
     {
